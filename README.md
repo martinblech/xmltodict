@@ -49,6 +49,11 @@ By default, `xmltodict` does no XML namespace processing (it just treats namespa
 ... """
 >>> xmltodict.parse(xml, process_namespaces=True) == {
 ...     'http://defaultns.com/:root': {
+...         '@xmlns': {
+...             '': 'http://defaultns.com/',
+...             'a': 'http://a.com/',
+...             'b': 'http://b.com/',
+...         },
 ...         'http://defaultns.com/:x': '1',
 ...         'http://a.com/:y': '2',
 ...         'http://b.com/:z': '3',
@@ -66,6 +71,11 @@ It also lets you collapse certain namespaces to shorthand prefixes, or skip them
 ... }
 >>> xmltodict.parse(xml, process_namespaces=True, namespaces=namespaces) == {
 ...     'root': {
+...         '@xmlns': {
+...             '': 'http://defaultns.com/',
+...             'a': 'http://a.com/',
+...             'b': 'http://b.com/',
+...         },
 ...         'x': '1',
 ...         'ns_a:y': '2',
 ...         'http://b.com/:z': '3',
@@ -210,7 +220,7 @@ Parse XML input into a Python dictionary.
 - `xml_attribs=True`: Include attributes in output dict (with `attr_prefix`).
 - `attr_prefix='@'`: Prefix for XML attributes in the dict.
 - `cdata_key='#text'`: Key for text content in the dict.
-- `force_cdata=False`: Force text content to be wrapped as CDATA for specific elements. Can be a boolean (True/False), a tuple of element names to force CDATA for, or a callable function that receives (path, key, value) and returns True/False.
+- `force_cdata=False`: Always store an element's text under `cdata_key` (a dict such as `{'#text': 'value'}`), even when the element has no attributes. This does not produce CDATA sections. Can be a boolean (True/False), a tuple of element names to force CDATA for, or a callable function that receives (path, key, value) and returns True/False.
 - `cdata_separator=''`: Separator string to join multiple text nodes. This joins adjacent text nodes. For example, set to a space to avoid concatenation.
 - `postprocessor=None`: Function to modify parsed items.
 - `dict_constructor=dict`: Constructor for dictionaries (e.g., dict).
