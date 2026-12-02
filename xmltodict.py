@@ -2,7 +2,7 @@
 "Makes working with XML feel like you are working with JSON"
 
 from xml.parsers import expat
-from xml.sax.saxutils import XMLGenerator
+from xml.sax.saxutils import XMLGenerator, escape
 from xml.sax.xmlreader import AttributesImpl
 from io import StringIO
 from inspect import isgenerator
@@ -561,6 +561,13 @@ def _emit(key, value, content_handler,
 
 
 class _XMLGenerator(XMLGenerator):
+    def characters(self, content):
+        if content:
+            self._finish_pending_start_element()
+            # Literal CR and CRLF are normalized by XML parsers. A character
+            # reference preserves the original text, including CRLF pairs.
+            self._write(escape(content, {'\r': '&#13;'}))
+
     def comment(self, text):
         text = _validate_comment(text)
         self._finish_pending_start_element()
