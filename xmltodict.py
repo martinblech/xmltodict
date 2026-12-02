@@ -563,6 +563,7 @@ def _emit(key, value, content_handler,
 class _XMLGenerator(XMLGenerator):
     def comment(self, text):
         text = _validate_comment(text)
+        self._finish_pending_start_element()
         self._write(f"<!--{text}-->")
 
 
