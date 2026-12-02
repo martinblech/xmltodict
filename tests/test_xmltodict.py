@@ -12,6 +12,19 @@ def test_string_vs_file():
     assert parse(xml) == parse(BytesIO(xml.encode('ascii')))
 
 
+@pytest.mark.parametrize('chunks', [
+    ['<a>', 'café', '</a>'],
+    [b'<a>caf\xc3', b'\xa9</a>'],
+])
+def test_chunk_iterator(chunks):
+    assert parse(iter(chunks)) == {'a': 'café'}
+
+
+def test_incomplete_chunk_iterator():
+    with pytest.raises(expat.ExpatError):
+        parse(iter(['<a>']))
+
+
 def test_minimal():
     assert parse('<a/>') == {'a': None}
     assert parse('<a/>', force_cdata=True) == {'a': None}
