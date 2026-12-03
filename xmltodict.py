@@ -421,6 +421,14 @@ def _validate_name(value, kind):
         raise ValueError(f"Invalid {kind} name: whitespace not allowed")
 
 
+def _validate_text(value, kind):
+    if _INVALID_XML_CHARS.search(value):
+        raise ValueError(
+            f"Invalid {kind} value: characters not allowed in XML"
+        )
+    return value
+
+
 def _validate_comment(value):
     if isinstance(value, bytes):
         try:
@@ -433,14 +441,6 @@ def _validate_comment(value):
         raise ValueError("Comment text cannot contain '--'")
     if value.endswith("-"):
         raise ValueError("Comment text cannot end with '-'")
-    return value
-
-
-def _validate_text(value, kind):
-    if _INVALID_XML_CHARS.search(value):
-        raise ValueError(
-            f"Invalid {kind} value: characters not allowed in XML"
-        )
     return value
 
 
@@ -535,9 +535,10 @@ def _emit(key, value, content_handler,
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
                         attr = 'xmlns{}'.format(f':{k}' if k else '')
-                        attrs[attr] = '' if v is None else _convert_value_to_string(
+                        uri = '' if v is None else _convert_value_to_string(
                             v, encoding=encoding, bytes_errors=bytes_errors
                         )
+                        attrs[attr] = _validate_text(uri, "attribute")
                     continue
                 if iv is None:
                     iv = ''

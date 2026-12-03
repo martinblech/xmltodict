@@ -279,6 +279,12 @@ def test_unparse_rejects_control_chars_in_attribute():
         unparse({"a": {"@k": "v\x01"}}, full_document=False)
 
 
+@pytest.mark.parametrize('prefix', ['', 'p'])
+def test_namespace_declaration_rejects_invalid_attribute_value(prefix):
+    with pytest.raises(ValueError, match='attribute value'):
+        unparse({'root': {'@xmlns': {prefix: b'urn:bad\x01'}}})
+
+
 def test_unparse_allows_valid_whitespace_in_text():
     obj = {"a": "line1\nline2\tend"}
     out = unparse(obj, full_document=False)
