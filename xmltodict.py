@@ -6,6 +6,7 @@ from xml.sax.saxutils import XMLGenerator, escape
 from xml.sax.xmlreader import AttributesImpl
 from io import StringIO
 from inspect import isgenerator
+from collections.abc import Mapping
 import codecs
 import re
 
@@ -176,13 +177,13 @@ class _DictSAXHandler:
             key, data = result
         if item is None:
             item = self.dict_constructor()
-        try:
+        if key in item:
             value = item[key]
             if isinstance(value, list):
                 value.append(data)
             else:
                 item[key] = [value, data]
-        except KeyError:
+        else:
             if self._should_force_list(key, data):
                 item[key] = [data]
             else:
@@ -453,7 +454,8 @@ def _process_namespace(name, namespaces, ns_sep=':', attr_prefix='@'):
     except ValueError:
         pass
     else:
-        ns_res = namespaces.get(ns.strip(attr_prefix))
+        ns_res = namespaces.get(
+            ns[len(attr_prefix):] if ns.startswith(attr_prefix) else ns)
         name = '{}{}{}{}'.format(
             attr_prefix if ns.startswith(attr_prefix) else '',
             ns_res, ns_sep, name) if ns_res else name
@@ -494,7 +496,7 @@ def _emit(key, value, content_handler,
                 content_handler.ignorableWhitespace(newl)
         return
 
-    key = _process_namespace(key, namespaces, namespace_separator, attr_prefix)
+    key = _process_namespace(key, namespaces, namespace_separator, '')
     if preprocessor is not None:
         result = preprocessor(key, value)
         if result is None:
@@ -502,14 +504,14 @@ def _emit(key, value, content_handler,
         key, value = result
     # Minimal validation to avoid breaking out of tag context
     _validate_name(key, "element")
-    if not hasattr(value, '__iter__') or isinstance(value, (str, bytes, bytearray, memoryview, dict)):
+    if not hasattr(value, '__iter__') or isinstance(value, (str, bytes, bytearray, memoryview, Mapping)):
         value = [value]
     for index, v in enumerate(value):
         if full_document and depth == 0 and index > 0:
             raise ValueError('document with multiple roots')
         if v is None:
             v = {}
-        elif not isinstance(v, (dict, str)):
+        elif not isinstance(v, (Mapping, str)):
             if expand_iter and hasattr(v, '__iter__') and not isinstance(v, (bytes, bytearray, memoryview)):
                 v = {expand_iter: v}
             else:
@@ -529,7 +531,7 @@ def _emit(key, value, content_handler,
             if isinstance(ik, str) and ik.startswith(attr_prefix):
                 ik = _process_namespace(ik, namespaces, namespace_separator,
                                         attr_prefix)
-                if ik == attr_prefix + 'xmlns' and isinstance(iv, dict):
+                if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
                         attr = 'xmlns{}'.format(f':{k}' if k else '')
@@ -572,9 +574,17 @@ def _emit(key, value, content_handler,
 
 
 class _XMLGenerator(XMLGenerator):
+    def characters(self, content):
+        if content:
+            self._finish_pending_start_element()
+            # Literal CR and CRLF are normalized by XML parsers. A character
+            # reference preserves the original text, including CRLF pairs.
+            self._write(escape(content, {'\r': '&#13;'}))
+
     def comment(self, text):
         text = _validate_comment(text)
-        self._write(f"<!--{escape(text)}-->")
+        self._finish_pending_start_element()
+        self._write(f"<!--{text}-->")
 
 
 def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
