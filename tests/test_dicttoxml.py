@@ -268,6 +268,30 @@ def test_unparse_rejects_comment_ending_with_hyphen():
         unparse(obj, full_document=True)
 
 
+def test_unparse_rejects_control_chars_in_text():
+    for bad in ("x\x08y", "x\x00y", "x\x1by", "\ufffe"):
+        with pytest.raises(ValueError, match="text value"):
+            unparse({"a": bad}, full_document=False)
+
+
+def test_unparse_rejects_control_chars_in_attribute():
+    with pytest.raises(ValueError, match="attribute value"):
+        unparse({"a": {"@k": "v\x01"}}, full_document=False)
+
+
+@pytest.mark.parametrize('prefix', ['', 'p'])
+def test_namespace_declaration_rejects_invalid_attribute_value(prefix):
+    with pytest.raises(ValueError, match='attribute value'):
+        unparse({'root': {'@xmlns': {prefix: b'urn:bad\x01'}}})
+
+
+def test_unparse_allows_valid_whitespace_in_text():
+    obj = {"a": "line1\nline2\tend"}
+    out = unparse(obj, full_document=False)
+    assert parse(out) == obj
+
+
+
 def test_pretty_print_with_int_indent():
     obj = {
         "a": {
@@ -374,6 +398,45 @@ xmlns:b="http://b.com/"><x a:attr="val">1</x><a:y>2</a:y><b:z>3</b:z></root>'''
     xml = unparse(obj, namespaces=ns)
 
     assert xml == expected_xml
+
+
+def test_namespaced_attribute_with_empty_prefix_keeps_local_name():
+    # Mapping an attribute namespace to the empty prefix strips the namespace;
+    # default namespaces do not apply to attributes. The local attribute name
+    # must still be emitted intact, without dropping its first character.
+    obj = {
+        'root': {
+            '@xmlns': {'': 'urn:d'},
+            '@urn:d:myattr': 'val',
+            '#text': 'x',
+        },
+    }
+    xml = unparse(obj, namespaces={'urn:d': ''}, full_document=False)
+    assert xml == '<root xmlns="urn:d" myattr="val">x</root>'
+
+
+def test_unmapped_namespaced_attribute_keeps_local_name():
+    # An unmapped attribute namespace is stripped, not moved into a default
+    # namespace; the local attribute name must still be preserved.
+    obj = {'root': {'@urn:d:myattr': 'val', '#text': 'x'}}
+    xml = unparse(obj, namespaces={'urn:other': 'o'}, full_document=False)
+    assert xml == '<root myattr="val">x</root>'
+
+
+@pytest.mark.parametrize('namespaces', [{'urn:d': ''}, {'urn:other': 'p'}])
+def test_collapsed_attribute_local_name_can_start_with_attr_prefix(namespaces):
+    obj = {'root': {'attr_urn:d:attr_code': '42'}}
+    xml = unparse(obj, attr_prefix='attr_', namespaces=namespaces,
+                  full_document=False)
+    assert xml == '<root attr_code="42"></root>'
+
+
+def test_namespaced_attribute_with_custom_attr_prefix_keeps_local_name():
+    obj = {'root': {'!urn:d:myattr': 'val', '#text': 'x'}}
+    xml = unparse(
+        obj, namespaces={'urn:d': ''}, attr_prefix='!', full_document=False
+    )
+    assert xml == '<root myattr="val">x</root>'
 
 
 def test_xmlns_values_use_consistent_boolean_coercion():

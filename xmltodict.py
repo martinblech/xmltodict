@@ -8,6 +8,11 @@ from io import StringIO
 from inspect import isgenerator
 from collections.abc import Mapping
 import codecs
+import re
+
+_INVALID_XML_CHARS = re.compile(
+    '[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
+)
 
 class ParsingInterrupted(Exception):
     pass
@@ -428,6 +433,14 @@ def _validate_name(value, kind):
         raise ValueError(f"Invalid {kind} name: whitespace not allowed")
 
 
+def _validate_text(value, kind):
+    if _INVALID_XML_CHARS.search(value):
+        raise ValueError(
+            f"Invalid {kind} value: characters not allowed in XML"
+        )
+    return value
+
+
 def _validate_comment(value):
     if isinstance(value, bytes):
         try:
@@ -443,22 +456,17 @@ def _validate_comment(value):
     return value
 
 
-def _process_namespace(name, namespaces, ns_sep=':', attr_prefix='@'):
+def _process_namespace(name, namespaces, ns_sep=':'):
     if not isinstance(name, str):
         return name
     if not namespaces:
         return name
     try:
-        ns, name = name.rsplit(ns_sep, 1)
+        ns, local_name = name.rsplit(ns_sep, 1)
     except ValueError:
-        pass
-    else:
-        ns_res = namespaces.get(
-            ns[len(attr_prefix):] if ns.startswith(attr_prefix) else ns)
-        name = '{}{}{}{}'.format(
-            attr_prefix if ns.startswith(attr_prefix) else '',
-            ns_res, ns_sep, name) if ns_res else name
-    return name
+        return name
+    prefix = namespaces.get(ns)
+    return f'{prefix}{ns_sep}{local_name}' if prefix else local_name
 
 
 def _emit(key, value, content_handler,
@@ -495,7 +503,7 @@ def _emit(key, value, content_handler,
                 content_handler.ignorableWhitespace(newl)
         return
 
-    key = _process_namespace(key, namespaces, namespace_separator, '')
+    key = _process_namespace(key, namespaces, namespace_separator)
     if preprocessor is not None:
         result = preprocessor(key, value)
         if result is None:
@@ -528,23 +536,23 @@ def _emit(key, value, content_handler,
                     cdata = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
                 continue
             if isinstance(ik, str) and ik.startswith(attr_prefix):
-                ik = _process_namespace(ik, namespaces, namespace_separator,
-                                        attr_prefix)
                 if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
                         attr = 'xmlns{}'.format(f':{k}' if k else '')
-                        attrs[attr] = '' if v is None else _convert_value_to_string(
+                        uri = '' if v is None else _convert_value_to_string(
                             v, encoding=encoding, bytes_errors=bytes_errors
                         )
+                        attrs[attr] = _validate_text(uri, "attribute")
                     continue
                 if iv is None:
                     iv = ''
                 elif not isinstance(iv, str):
                     iv = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
-                attr_name = ik[len(attr_prefix) :]
+                attr_name = _process_namespace(ik[len(attr_prefix):], namespaces,
+                                               namespace_separator)
                 _validate_name(attr_name, "attribute")
-                attrs[attr_name] = iv
+                attrs[attr_name] = _validate_text(iv, "attribute")
                 continue
             if isinstance(iv, list) and not iv:
                 continue # Skip empty lists to avoid creating empty child elements
@@ -564,7 +572,7 @@ def _emit(key, value, content_handler,
                   expand_iter=expand_iter, encoding=encoding,
                   bytes_errors=bytes_errors, comment_key=comment_key)
         if cdata is not None:
-            content_handler.characters(cdata)
+            content_handler.characters(_validate_text(cdata, "text"))
         if pretty and children:
             content_handler.ignorableWhitespace(depth * indent)
         content_handler.endElement(key)
