@@ -108,14 +108,15 @@ It can also be used from the command line to pipe objects to a script like this:
 import sys, marshal
 while True:
     try:
-        _, article = marshal.load(sys.stdin.buffer)
+        path, item = marshal.load(sys.stdin.buffer)
     except EOFError:
         break
-    print(article['title'])
+    if path[-1][0] == 'page':
+        print(item['title'])
 ```
 
 ```sh
-$ bunzip2 -c enwiki-pages-articles.xml.bz2 | xmltodict.py 2 | myscript.py
+$ bunzip2 -c enwiki-pages-articles.xml.bz2 | python -m xmltodict 2 | python myscript.py
 AccessibleComputing
 Anarchism
 AfghanistanHistory
@@ -129,14 +130,14 @@ Autism
 Or just cache the dicts so you don't have to parse that big XML file again. You do this only once:
 
 ```sh
-$ bunzip2 -c enwiki-pages-articles.xml.bz2 | xmltodict.py 2 | gzip > enwiki.dicts.gz
+$ bunzip2 -c enwiki-pages-articles.xml.bz2 | python -m xmltodict 2 | gzip > enwiki.dicts.gz
 ```
 
 And you reuse the dicts with every script that needs them:
 
 ```sh
-$ gunzip -c enwiki.dicts.gz | script1.py
-$ gunzip -c enwiki.dicts.gz | script2.py
+$ gunzip -c enwiki.dicts.gz | python script1.py
+$ gunzip -c enwiki.dicts.gz | python script2.py
 ...
 ```
 
