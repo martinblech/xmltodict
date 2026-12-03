@@ -159,6 +159,10 @@ class _DictSAXHandler:
         self.path.pop()
 
     def characters(self, data):
+        # Ancestor text is never emitted in streaming mode. Keeping it would
+        # accumulate separators between items for the lifetime of the parent.
+        if len(self.path) < self.item_depth:
+            return
         if not self.data:
             self.data = [data]
         else:
@@ -167,6 +171,10 @@ class _DictSAXHandler:
     def comments(self, data):
         if self.strip_whitespace:
             data = data.strip()
+        if len(self.path) < self.item_depth:
+            if self.postprocessor is not None:
+                self.postprocessor(self.path, self.comment_key, data)
+            return
         self.item = self.push_data(self.item, self.comment_key, data)
 
     def push_data(self, item, key, data):
