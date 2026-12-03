@@ -716,6 +716,24 @@ def test_streaming_ignores_parent_data(strip_whitespace, input_mode):
     ]
 
 
+def test_streaming_postprocesses_discarded_comments():
+    calls = []
+    items = []
+
+    def postprocess(path, key, value):
+        calls.append(([name for name, _ in path], key, value))
+        return key, value.upper()
+
+    xml = ('<!-- before --><root><!-- parent -->'
+           '<row><!-- child --></row></root><!-- after -->')
+    assert parse(xml, process_comments=True, comment_key='note',
+                 postprocessor=postprocess, item_depth=2,
+                 item_callback=lambda path, item: items.append(item) or True) is None
+    assert calls == [([], 'note', 'before'), (['root'], 'note', 'parent'),
+                     (['root', 'row'], 'note', 'child'), ([], 'note', 'after')]
+    assert items == [{'note': 'CHILD'}]
+
+
 def test_streaming_attrs():
     xml = """
     <a>

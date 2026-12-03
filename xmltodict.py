@@ -164,10 +164,12 @@ class _DictSAXHandler:
             self.data.append(data)
 
     def comments(self, data):
-        if len(self.path) < self.item_depth:
-            return
         if self.strip_whitespace:
             data = data.strip()
+        if len(self.path) < self.item_depth:
+            if self.postprocessor is not None:
+                self.postprocessor(self.path, self.comment_key, data)
+            return
         self.item = self.push_data(self.item, self.comment_key, data)
 
     def push_data(self, item, key, data):
