@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.5](https://github.com/martinblech/xmltodict/compare/v1.0.4...v1.0.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **parse:** preserve missing-key dict values ([#435](https://github.com/martinblech/xmltodict/issues/435)) ([702f757](https://github.com/martinblech/xmltodict/commit/702f757688db43de2c1dbc47709ed9de7ad01135))
+* **streaming:** preserve #text on streamed items ([#421](https://github.com/martinblech/xmltodict/issues/421)) ([6e29fba](https://github.com/martinblech/xmltodict/commit/6e29fba282e68631034dd2722a413b4e35276584))
+* **unparse:** honor custom attr_prefix for xmlns declaration dicts ([#422](https://github.com/martinblech/xmltodict/issues/422)) ([4041755](https://github.com/martinblech/xmltodict/commit/404175512ced7ee915264485f757713df4f2c797))
+* **unparse:** preserve exact namespace URI keys ([#431](https://github.com/martinblech/xmltodict/issues/431)) ([a6bf885](https://github.com/martinblech/xmltodict/commit/a6bf885947ca5a42dc112b75fc4b87a3d529612b))
+* **unparse:** preserve literal comment text ([#423](https://github.com/martinblech/xmltodict/issues/423)) ([9a0003b](https://github.com/martinblech/xmltodict/commit/9a0003be7685c21d5f19211763fda2ea1833f687))
+* **unparse:** preserve mapping values ([#433](https://github.com/martinblech/xmltodict/issues/433)) ([57bc91d](https://github.com/martinblech/xmltodict/commit/57bc91d66cf99202744a4dd270a97b39418b4bea))
+
+
+### Documentation
+
+* **readme:** clarify whitespace preservation with pretty printing ([77b55aa](https://github.com/martinblech/xmltodict/commit/77b55aa159add632bafdf721f61d86f06210f235))
+* show [@xmlns](https://github.com/xmlns) in the namespace examples ([#437](https://github.com/martinblech/xmltodict/issues/437)) ([166ca24](https://github.com/martinblech/xmltodict/commit/166ca249eb937fbee4817574c0cfd359f337229e))
+
 ## [1.0.4](https://github.com/martinblech/xmltodict/compare/v1.0.3...v1.0.4) (2026-02-22)
 
 
