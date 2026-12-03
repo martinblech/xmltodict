@@ -431,22 +431,17 @@ def _validate_comment(value):
     return value
 
 
-def _process_namespace(name, namespaces, ns_sep=':', attr_prefix='@'):
+def _process_namespace(name, namespaces, ns_sep=':'):
     if not isinstance(name, str):
         return name
     if not namespaces:
         return name
     try:
-        ns, name = name.rsplit(ns_sep, 1)
+        ns, local_name = name.rsplit(ns_sep, 1)
     except ValueError:
-        pass
-    else:
-        ns_res = namespaces.get(
-            ns[len(attr_prefix):] if ns.startswith(attr_prefix) else ns)
-        name = '{}{}{}{}'.format(
-            attr_prefix if ns.startswith(attr_prefix) else '',
-            ns_res, ns_sep, name) if ns_res else name
-    return name
+        return name
+    prefix = namespaces.get(ns)
+    return f'{prefix}{ns_sep}{local_name}' if prefix else local_name
 
 
 def _emit(key, value, content_handler,
@@ -483,7 +478,7 @@ def _emit(key, value, content_handler,
                 content_handler.ignorableWhitespace(newl)
         return
 
-    key = _process_namespace(key, namespaces, namespace_separator, '')
+    key = _process_namespace(key, namespaces, namespace_separator)
     if preprocessor is not None:
         result = preprocessor(key, value)
         if result is None:
@@ -516,8 +511,6 @@ def _emit(key, value, content_handler,
                     cdata = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
                 continue
             if isinstance(ik, str) and ik.startswith(attr_prefix):
-                ik = _process_namespace(ik, namespaces, namespace_separator,
-                                        attr_prefix)
                 if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
@@ -530,7 +523,8 @@ def _emit(key, value, content_handler,
                     iv = ''
                 elif not isinstance(iv, str):
                     iv = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
-                attr_name = ik[len(attr_prefix) :]
+                attr_name = _process_namespace(ik[len(attr_prefix):], namespaces,
+                                               namespace_separator)
                 _validate_name(attr_name, "attribute")
                 attrs[attr_name] = iv
                 continue
