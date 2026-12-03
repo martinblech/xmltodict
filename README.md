@@ -220,7 +220,7 @@ Parse XML input into a Python dictionary.
 - `xml_attribs=True`: Include attributes in output dict (with `attr_prefix`).
 - `attr_prefix='@'`: Prefix for XML attributes in the dict.
 - `cdata_key='#text'`: Key for text content in the dict.
-- `force_cdata=False`: Force text content to be wrapped as CDATA for specific elements. Can be a boolean (True/False), a tuple of element names to force CDATA for, or a callable function that receives (path, key, value) and returns True/False.
+- `force_cdata=False`: When enabled, store a text-only element as a dictionary such as `{'#text': 'value'}`, using `cdata_key` for the key. Use `True` for all elements, a tuple of element names, or a callable that receives `(path, key, value)` and returns a boolean.
 - `cdata_separator=''`: Separator string to join multiple text nodes. This joins adjacent text nodes. For example, set to a space to avoid concatenation.
 - `postprocessor=None`: Function to modify parsed items.
 - `dict_constructor=dict`: Constructor for dictionaries (e.g., dict).
