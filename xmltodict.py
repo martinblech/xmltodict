@@ -8,6 +8,11 @@ from io import StringIO
 from inspect import isgenerator
 from collections.abc import Mapping
 import codecs
+import re
+
+_INVALID_XML_CHARS = re.compile(
+    '[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
+)
 
 class ParsingInterrupted(Exception):
     pass
@@ -416,6 +421,14 @@ def _validate_name(value, kind):
         raise ValueError(f"Invalid {kind} name: whitespace not allowed")
 
 
+def _validate_text(value, kind):
+    if _INVALID_XML_CHARS.search(value):
+        raise ValueError(
+            f"Invalid {kind} value: characters not allowed in XML"
+        )
+    return value
+
+
 def _validate_comment(value):
     if isinstance(value, bytes):
         try:
@@ -515,9 +528,10 @@ def _emit(key, value, content_handler,
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
                         attr = 'xmlns{}'.format(f':{k}' if k else '')
-                        attrs[attr] = '' if v is None else _convert_value_to_string(
+                        uri = '' if v is None else _convert_value_to_string(
                             v, encoding=encoding, bytes_errors=bytes_errors
                         )
+                        attrs[attr] = _validate_text(uri, "attribute")
                     continue
                 if iv is None:
                     iv = ''
@@ -526,7 +540,7 @@ def _emit(key, value, content_handler,
                 attr_name = _process_namespace(ik[len(attr_prefix):], namespaces,
                                                namespace_separator)
                 _validate_name(attr_name, "attribute")
-                attrs[attr_name] = iv
+                attrs[attr_name] = _validate_text(iv, "attribute")
                 continue
             if isinstance(iv, list) and not iv:
                 continue # Skip empty lists to avoid creating empty child elements
@@ -546,7 +560,7 @@ def _emit(key, value, content_handler,
                   expand_iter=expand_iter, encoding=encoding,
                   bytes_errors=bytes_errors, comment_key=comment_key)
         if cdata is not None:
-            content_handler.characters(cdata)
+            content_handler.characters(_validate_text(cdata, "text"))
         if pretty and children:
             content_handler.ignorableWhitespace(depth * indent)
         content_handler.endElement(key)
