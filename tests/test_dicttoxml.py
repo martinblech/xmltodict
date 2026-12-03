@@ -2,6 +2,8 @@ from xmltodict import parse, unparse
 import pytest
 import re
 from textwrap import dedent
+from collections import ChainMap, UserDict
+from types import MappingProxyType
 
 _HEADER_RE = re.compile(r'^[^\n]*\n')
 
@@ -96,6 +98,59 @@ def test_nested():
     obj = {'a': {'b': {'c': {'@a': 'x', '#text': 'y'}}}}
     assert obj == parse(unparse(obj))
     assert unparse(obj) == unparse(parse(unparse(obj)))
+
+
+@pytest.mark.parametrize('mapping_type', [UserDict, ChainMap, MappingProxyType])
+@pytest.mark.parametrize('expand_iter', [None, 'item'])
+@pytest.mark.parametrize('short_empty_elements', [False, True])
+def test_mapping_values(mapping_type, expand_iter, short_empty_elements):
+    obj = {'root': mapping_type({
+        '@id': 7,
+        'child': [mapping_type({'@active': True, '#text': b'value'}),
+                  mapping_type({})],
+    })}
+    xml = unparse(obj, expand_iter=expand_iter,
+                  short_empty_elements=short_empty_elements)
+    assert parse(xml) == {'root': {
+        '@id': '7',
+        'child': [{'@active': 'true', '#text': 'value'}, None],
+    }}
+
+
+@pytest.mark.parametrize('xml', [
+    '<root><child>value</child></root>',
+    '<root id="7"><child>one</child><child>two</child></root>',
+    '<root><child active="true">value</child><empty/></root>',
+])
+def test_userdict_constructor_roundtrip(xml):
+    obj = parse(xml, dict_constructor=UserDict)
+    assert parse(unparse(obj)) == parse(xml)
+
+
+def test_userdict_constructor_namespace_roundtrip():
+    xml = '<root xmlns:n="urn:example"><n:child n:id="7">value</n:child></root>'
+    obj = parse(xml, process_namespaces=True, dict_constructor=UserDict)
+    result = unparse(obj, namespaces={'urn:example': 'n'})
+    assert parse(result, process_namespaces=True) == parse(xml, process_namespaces=True)
+
+
+@pytest.mark.parametrize('mapping_type', [UserDict, ChainMap, MappingProxyType])
+def test_mapping_namespace_declarations(mapping_type):
+    obj = {'root': {
+        '@xmlns': mapping_type({'n': 'urn:example'}),
+        'n:child': 'value',
+    }}
+    assert parse(unparse(obj), process_namespaces=True) == {
+        'root': {'@xmlns': {'n': 'urn:example'},
+                 'urn:example:child': 'value'},
+    }
+
+
+@pytest.mark.parametrize('mapping_type', [UserDict, ChainMap, MappingProxyType])
+@pytest.mark.parametrize('key', ['bad>name', '@bad>name'])
+def test_mapping_names_are_validated(mapping_type, key):
+    with pytest.raises(ValueError, match='Invalid .* name'):
+        unparse({'root': mapping_type({key: 'value'})})
 
 
 def test_semistructured():
@@ -353,6 +408,54 @@ def test_namespace_roundtrip_honors_custom_attr_prefix():
     )
 
     assert xml == '<root id="7" xmlns:a="http://a.com/"><a:y>2</a:y></root>'
+
+
+@pytest.mark.parametrize('attr_prefix, namespace', [
+    ('@', 'urn:example@'),
+    ('@@', 'urn:example@@'),
+    ('_', 'urn:example_'),
+    ('attr_', 'urn:test'),
+    ('http', 'http://example.com/http'),
+    ('urn', 'urn:example'),
+    ('u_', 'urn:example'),
+    ('@', 'http://example.com/'),
+])
+@pytest.mark.parametrize('short_empty_elements', [False, True])
+def test_namespace_uri_preserved_with_attr_prefix(
+        attr_prefix, namespace, short_empty_elements):
+    original = (
+        '<p:root xmlns:p="{}" p:code="x">'
+        '<child id="y"/></p:root>'
+    ).format(namespace)
+    options = dict(process_namespaces=True, attr_prefix=attr_prefix)
+    obj = parse(original, **options)
+
+    xml = unparse(obj, attr_prefix=attr_prefix, namespaces={namespace: 'p'},
+                  short_empty_elements=short_empty_elements)
+
+    assert parse(xml, **options) == obj
+    assert '<p:root p:code="x"' in xml
+
+
+@pytest.mark.parametrize('attr_prefix, namespace', [
+    ('@', 'urn:example@'),
+    ('@@', 'urn:example@@'),
+    ('_', 'urn:example_'),
+    ('attr_', 'urn:test'),
+    ('u_', 'urn:example'),
+    ('@', 'http://example.com/'),
+])
+def test_nested_namespace_uri_preserved_with_attr_prefix(attr_prefix, namespace):
+    original = (
+        '<root xmlns:p="{}"><p:child p:code="x"/></root>'
+    ).format(namespace)
+    options = dict(process_namespaces=True, attr_prefix=attr_prefix)
+    obj = parse(original, **options)
+
+    xml = unparse(obj, attr_prefix=attr_prefix, namespaces={namespace: 'p'})
+
+    assert parse(xml, **options) == obj
+    assert '<p:child p:code="x"' in xml
 
 
 def test_xmlns_values_decode_bytes_with_output_encoding():
@@ -778,3 +881,64 @@ def test_pretty_print_top_level_comment_with_int_indent():
     <!--top-->
     <a>1</a>''')
     assert xml == unparse(obj, pretty=True, indent=4)
+
+
+def test_unparse_comment_does_not_escape_special_chars():
+    """Comments must not have their content XML-escaped; & and < are literal in comments."""
+    obj = {"a": {"#comment": "a & b < c > d", "b": "1"}}
+    result = unparse(obj)
+    assert "<!--a & b < c > d-->" in result
+    # Verify round-trip preserves all special chars including quotes
+    parsed = parse(result, process_comments=True)
+    assert parsed["a"]["#comment"] == "a & b < c > d"
+
+    # Also test quotes and > in comments
+    obj2 = {"a": {"#comment": 'say "hello" & \'bye\'', "b": "1"}}
+    result2 = unparse(obj2)
+    assert "<!--say \"hello\" & 'bye'-->" in result2
+    parsed2 = parse(result2, process_comments=True)
+    assert parsed2["a"]["#comment"] == 'say "hello" & \'bye\''
+
+
+@pytest.mark.parametrize('text', [
+    'before\rafter', 'before\r\nafter', '\r', '\r\r\n',
+    '&\r<\r>\r&#13;', 'before\nafter', 'before\tafter',
+])
+@pytest.mark.parametrize('short_empty_elements', [False, True])
+def test_carriage_returns_in_text_roundtrip(text, short_empty_elements):
+    obj = {'root': text}
+    xml = unparse(obj, short_empty_elements=short_empty_elements)
+
+    assert parse(xml, strip_whitespace=False) == obj
+    assert '\r' not in xml
+
+
+@pytest.mark.parametrize('value', [
+    'before\r\nafter', b'before\r\nafter',
+    bytearray(b'before\r\nafter'), memoryview(b'before\r\nafter'),
+])
+def test_carriage_returns_in_custom_cdata_roundtrip(value):
+    obj = {'root': {'@attr': 'x\ry', '_text': value}}
+    xml = unparse(obj, cdata_key='_text', short_empty_elements=True)
+
+    assert parse(xml, cdata_key='_text', strip_whitespace=False) == {
+        'root': {'@attr': 'x\ry', '_text': 'before\r\nafter'},
+    }
+
+
+@pytest.mark.parametrize('encoding', ['utf-8', 'utf-16'])
+def test_carriage_returns_in_stream_output(encoding):
+    from io import BytesIO
+
+    obj = {'root': 'before\r\nafter'}
+    output = BytesIO()
+    assert unparse(obj, output=output, encoding=encoding) is None
+    assert parse(output.getvalue(), strip_whitespace=False) == obj
+
+
+def test_carriage_returns_do_not_change_pretty_print_line_endings():
+    obj = {'root': {'item': 'before\rafter'}}
+    xml = unparse(obj, pretty=True, newl='\r\n')
+
+    assert '\r\n\t<item>before&#13;after</item>\r\n' in xml
+    assert parse(xml) == obj
