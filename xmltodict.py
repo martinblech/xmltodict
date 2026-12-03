@@ -466,7 +466,7 @@ def _process_namespace(name, namespaces, ns_sep=':'):
     except ValueError:
         return name
     prefix = namespaces.get(ns)
-    return f'{prefix}{ns_sep}{local_name}' if prefix else local_name
+    return f'{prefix}:{local_name}' if prefix else local_name
 
 
 def _emit(key, value, content_handler,

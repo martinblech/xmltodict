@@ -423,6 +423,23 @@ def test_unmapped_namespaced_attribute_keeps_local_name():
     assert xml == '<root myattr="val">x</root>'
 
 
+def test_custom_namespace_separator_emits_colon_qualified_names():
+    # namespace_separator only splits the dict keys; the XML output must
+    # still join prefix and local name with ":".
+    obj = {
+        'urn:d|root': {
+            '@xmlns': {'d': 'urn:d'},
+            '@urn:d|attr': 'val',
+            'urn:d|child': 'x',
+        },
+    }
+    xml = unparse(obj, namespaces={'urn:d': 'd'}, namespace_separator='|',
+                  full_document=False)
+    assert xml == ('<d:root xmlns:d="urn:d" d:attr="val">'
+                   '<d:child>x</d:child></d:root>')
+    assert parse(xml, process_namespaces=True, namespace_separator='|') == obj
+
+
 @pytest.mark.parametrize('namespaces', [{'urn:d': ''}, {'urn:other': 'p'}])
 def test_collapsed_attribute_local_name_can_start_with_attr_prefix(namespaces):
     obj = {'root': {'attr_urn:d:attr_code': '42'}}
