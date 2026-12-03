@@ -399,6 +399,14 @@ def test_unmapped_namespaced_attribute_keeps_local_name():
     assert xml == '<root myattr="val">x</root>'
 
 
+@pytest.mark.parametrize('namespaces', [{'urn:d': ''}, {'urn:other': 'p'}])
+def test_collapsed_attribute_local_name_can_start_with_attr_prefix(namespaces):
+    obj = {'root': {'attr_urn:d:attr_code': '42'}}
+    xml = unparse(obj, attr_prefix='attr_', namespaces=namespaces,
+                  full_document=False)
+    assert xml == '<root attr_code="42"></root>'
+
+
 def test_namespaced_attribute_with_custom_attr_prefix_keeps_local_name():
     obj = {'root': {'!urn:d:myattr': 'val', '#text': 'x'}}
     xml = unparse(
