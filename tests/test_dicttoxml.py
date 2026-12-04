@@ -285,6 +285,19 @@ def test_namespace_declaration_rejects_invalid_attribute_value(prefix):
         unparse({'root': {'@xmlns': {prefix: b'urn:bad\x01'}}})
 
 
+@pytest.mark.parametrize('suffix', ['plain', '\tend', '\rend', '🌍'])
+def test_long_xml_values_roundtrip(suffix):
+    value = 'a' * 8192 + suffix
+    obj = {'root': {'@attr': value, '#text': value}}
+    assert parse(unparse(obj), strip_whitespace=False) == obj
+
+
+@pytest.mark.parametrize('suffix', ['\x01', '\udfff', '\ufffe'])
+def test_long_text_rejects_invalid_trailing_character(suffix):
+    with pytest.raises(ValueError, match='text value'):
+        unparse({'root': 'a' * 8192 + suffix})
+
+
 def test_unparse_allows_valid_whitespace_in_text():
     obj = {"a": "line1\nline2\tend"}
     out = unparse(obj, full_document=False)
@@ -438,6 +451,41 @@ def test_custom_namespace_separator_emits_colon_qualified_names():
     assert xml == ('<d:root xmlns:d="urn:d" d:attr="val">'
                    '<d:child>x</d:child></d:root>')
     assert parse(xml, process_namespaces=True, namespace_separator='|') == obj
+
+
+@pytest.mark.parametrize('obj', [
+    {'urn:books_title': 'A'},
+    {'root': {'child': {'@urn:books_id': '42'}}},
+    {'root': {'item': [{'@xmlns': {'b': 'urn:books'}}, {'urn:books_title': 'A'}]}},
+])
+def test_full_document_rejects_undeclared_namespace_prefix(obj):
+    with pytest.raises(ValueError, match="Undeclared namespace prefix 'b'"):
+        unparse(obj, namespaces={'urn:books': 'b'}, namespace_separator='_')
+
+
+@pytest.mark.parametrize('separator', ['_', ':'])
+def test_full_document_inherits_explicit_namespace_declarations(separator):
+    key = 'urn:books' + separator + 'title'
+    xml_uri = 'http://www.w3.org/XML/1998/namespace'
+    obj = {'root': {'@xmlns:b': 'urn:books', key: {'@xml:lang': 'en'}}}
+    xml = unparse(obj, namespaces={'urn:books': 'b'},
+                  namespace_separator=separator)
+    assert '<b:title' in xml
+    assert parse(xml, process_namespaces=True)['root']['urn:books:title'] == {
+        '@' + xml_uri + ':lang': 'en',
+    }
+
+
+def test_full_document_rejects_empty_prefixed_namespace_declaration():
+    obj = {'urn:books_title': {'@xmlns': {'b': ''}}}
+    with pytest.raises(ValueError, match="Empty namespace URI for prefix 'b'"):
+        unparse(obj, namespaces={'urn:books': 'b'}, namespace_separator='_')
+
+
+def test_fragment_can_use_a_namespace_declared_by_its_parent():
+    xml = unparse({'root': {'urn:books_title': 'A'}}, full_document=False,
+                  namespaces={'urn:books': 'b'}, namespace_separator='_')
+    assert xml == '<root><b:title>A</b:title></root>'
 
 
 @pytest.mark.parametrize('namespaces', [{'urn:d': ''}, {'urn:other': 'p'}])
