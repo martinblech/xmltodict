@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.0.6](https://github.com/martinblech/xmltodict/compare/v1.0.5...v1.0.6) (2026-12-04)
+
+
+### Bug Fixes
+
+* **cli:** preserve the executable bit on xmltodict.py ([59e5597](https://github.com/martinblech/xmltodict/commit/59e5597988cba198d6785d2b2af187b00fcabdb9))
+* **parse:** preserve text across input chunks ([#449](https://github.com/martinblech/xmltodict/issues/449)) ([42bcdd2](https://github.com/martinblech/xmltodict/commit/42bcdd22d5150780cbfb9d02d1ecdf802141ee68))
+* preserve attribute local name when namespace prefix is empty ([#419](https://github.com/martinblech/xmltodict/issues/419)) ([9957c2c](https://github.com/martinblech/xmltodict/commit/9957c2c9c993ab333896f0390bfcd6040c16ac5c))
+* **streaming:** avoid ancestor data accumulation ([#426](https://github.com/martinblech/xmltodict/issues/426)) ([b37ef19](https://github.com/martinblech/xmltodict/commit/b37ef19614a577b65822063496aaf9da476c1be7))
+* **streaming:** keep postprocessor calls for discarded comments ([2630ca6](https://github.com/martinblech/xmltodict/commit/2630ca674d6ad8e7361d0868af15e39f5119d501))
+* **unparse:** check namespace bindings and speed up text validation ([#451](https://github.com/martinblech/xmltodict/issues/451)) ([def40ae](https://github.com/martinblech/xmltodict/commit/def40aeb1e014d1244286661f300d0f2d6cba186))
+* **unparse:** preserve carriage returns ([#432](https://github.com/martinblech/xmltodict/issues/432)) ([15bff76](https://github.com/martinblech/xmltodict/commit/15bff7634781bdd70ab1e94c7f4aa69fe260f1b2))
+* **unparse:** reject control characters in text and attribute values ([#441](https://github.com/martinblech/xmltodict/issues/441)) ([8540c5b](https://github.com/martinblech/xmltodict/commit/8540c5b6f43368da2810014297744e51bf1ca7cb))
+* **unparse:** use a colon for XML namespace prefixes ([#450](https://github.com/martinblech/xmltodict/issues/450)) ([5fb7810](https://github.com/martinblech/xmltodict/commit/5fb7810c6f258d30afaa9165d77cec1bf84c92fe))
+
+
+### Documentation
+
+* fix namespace examples and force_cdata description ([#442](https://github.com/martinblech/xmltodict/issues/442)) ([65ff2fe](https://github.com/martinblech/xmltodict/commit/65ff2fefbdf3698646ee20ad3b92ac37bcdee5bf))
+* fix streaming cache examples ([#425](https://github.com/martinblech/xmltodict/issues/425)) ([88da246](https://github.com/martinblech/xmltodict/commit/88da246378bcc13169776d94bf567466b794585f))
+
 ## [1.0.5](https://github.com/martinblech/xmltodict/compare/v1.0.4...v1.0.5) (2026-12-02)
 
 
