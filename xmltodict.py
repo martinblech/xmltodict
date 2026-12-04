@@ -453,7 +453,7 @@ def _validate_comment(value):
         raise ValueError("Comment text cannot contain '--'")
     if value.endswith("-"):
         raise ValueError("Comment text cannot end with '-'")
-    return value
+    return _validate_text(value, "comment")
 
 
 def _process_namespace(name, namespaces, ns_sep=':'):
