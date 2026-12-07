@@ -658,10 +658,9 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if output is None:
         output = StringIO()
         must_return = True
-    if short_empty_elements:
-        content_handler = _XMLGenerator(output, encoding, True)
-    else:
-        content_handler = _XMLGenerator(output, encoding)
+    content_handler = _XMLGenerator(
+        output, encoding, short_empty_elements=bool(short_empty_elements)
+    )
     if full_document:
         content_handler.startDocument()
     declared_prefixes = {'xml'} if full_document and kwargs.get('namespaces') else None
@@ -687,12 +686,7 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if full_document:
         content_handler.endDocument()
     if must_return:
-        value = output.getvalue()
-        try:  # pragma no cover
-            value = value.decode(encoding)
-        except AttributeError:  # pragma no cover
-            pass
-        return value
+        return output.getvalue()
 
 
 if __name__ == '__main__':  # pragma: no cover
