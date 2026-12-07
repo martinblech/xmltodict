@@ -307,6 +307,8 @@ The `force_list` parameter can be used to selectively force list values for spec
 
 ## Ok, how do I get it?
 
+xmltodict requires Python 3.11 or newer.
+
 ### Using pypi
 
 You just need to
@@ -352,21 +354,13 @@ $ sudo apt install python-xmltodict
 
 ### FreeBSD
 
-There is an [official FreeBSD port for xmltodict](https://svnweb.freebsd.org/ports/head/devel/py-xmltodict/).
-
-```sh
-$ pkg install py36-xmltodict
-```
+There is an [official FreeBSD port for xmltodict](https://cgit.freebsd.org/ports/tree/devel/py-xmltodict).
 
 ### openSUSE/SLE (SLE 15, Leap 15, Tumbleweed)
 
 There is an [official openSUSE package for xmltodict](https://software.opensuse.org/package/python-xmltodict).
 
 ```sh
-# Python2
-$ zypper in python2-xmltodict
-
-# Python3
 $ zypper in python3-xmltodict
 ```
 
