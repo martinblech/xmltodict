@@ -40,7 +40,7 @@ For large XML, use **streaming** with `item_depth` + `item_callback`. Expect con
 ---
 
 ## 6) Project conventions (how to contribute changes)
-- **Python**: 3.9+.
+- **Python**: 3.11+.
 - **Commits**: Conventional Commits (`type(scope?): subject`).
 - **Tests**: `pytest` (usually via `tox`). All new behavior must have tests; include edge cases and failure paths.
 - **CI/CD**: GitHub Actions runs tox; releases are automated (Release Please + GitHub Release → PyPI).

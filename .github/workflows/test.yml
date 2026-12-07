@@ -6,12 +6,11 @@ on:
 
 jobs:
   build:
-    # setup-python provides CPython 3.9 on Ubuntu 24.04. Remove with #443.
-    runs-on: ${{ matrix.python-version == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.14t', pypy3.10, pypy3.11]
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.14t', '3.15', pypy3.11]
 
     steps:
     - uses: actions/checkout@v6
@@ -19,13 +18,12 @@ jobs:
       uses: actions/setup-python@v6
       with:
         python-version: ${{ matrix.python-version }}
-        allow-prereleases: true
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        python -m pip install tox tox-gh-actions
+        python -m pip install tox
     - name: Test with tox
-      run: tox
+      run: python -m tox -e ci
 
   build-dist:
     runs-on: ubuntu-latest
