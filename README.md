@@ -107,12 +107,16 @@ It can also be used from the command line to pipe objects to a script like this:
 ```python
 import sys, marshal
 while True:
-    _, article = marshal.load(sys.stdin)
-    print(article['title'])
+    try:
+        path, item = marshal.load(sys.stdin.buffer)
+    except EOFError:
+        break
+    if path[-1][0] == 'page':
+        print(item['title'])
 ```
 
 ```sh
-$ bunzip2 enwiki-pages-articles.xml.bz2 | xmltodict.py 2 | myscript.py
+$ bunzip2 -c enwiki-pages-articles.xml.bz2 | python -m xmltodict 2 | python myscript.py
 AccessibleComputing
 Anarchism
 AfghanistanHistory
@@ -126,14 +130,14 @@ Autism
 Or just cache the dicts so you don't have to parse that big XML file again. You do this only once:
 
 ```sh
-$ bunzip2 enwiki-pages-articles.xml.bz2 | xmltodict.py 2 | gzip > enwiki.dicts.gz
+$ bunzip2 -c enwiki-pages-articles.xml.bz2 | python -m xmltodict 2 | gzip > enwiki.dicts.gz
 ```
 
 And you reuse the dicts with every script that needs them:
 
 ```sh
-$ gunzip enwiki.dicts.gz | script1.py
-$ gunzip enwiki.dicts.gz | script2.py
+$ gunzip -c enwiki.dicts.gz | python script1.py
+$ gunzip -c enwiki.dicts.gz | python script2.py
 ...
 ```
 
@@ -220,13 +224,13 @@ Parse XML input into a Python dictionary.
 - `xml_attribs=True`: Include attributes in output dict (with `attr_prefix`).
 - `attr_prefix='@'`: Prefix for XML attributes in the dict.
 - `cdata_key='#text'`: Key for text content in the dict.
-- `force_cdata=False`: Force text content to be wrapped as CDATA for specific elements. Can be a boolean (True/False), a tuple of element names to force CDATA for, or a callable function that receives (path, key, value) and returns True/False.
+- `force_cdata=False`: When enabled, store a text-only element as a dictionary such as `{'#text': 'value'}`, using `cdata_key` for the key. Use `True` for all elements, a tuple of element names, or a callable that receives `(path, key, value)` and returns a boolean.
 - `cdata_separator=''`: Separator string to join multiple text nodes. This joins adjacent text nodes. For example, set to a space to avoid concatenation.
 - `postprocessor=None`: Function to modify parsed items.
 - `dict_constructor=dict`: Constructor for dictionaries (e.g., dict).
 - `strip_whitespace=True`: Remove leading/trailing whitespace in text nodes. Default is True; this trims whitespace in text nodes. Set to False to preserve whitespace exactly. When `process_comments=True`, this same flag also trims comment text; disable `strip_whitespace` if you need to preserve comment indentation or padding. If you preserve whitespace text nodes, avoid combining this with `unparse(..., pretty=True)`: the preserved text nodes and pretty-print indentation/newlines will both be emitted.
 - `namespaces=None`: Mapping of namespaces to prefixes, or None to keep full URIs.
-- `force_list=None`: Force list values for specific elements. Can be a boolean (True/False), a tuple of element names to force lists for, or a callable function that receives (path, key, value) and returns True/False. Useful for elements that may appear once or multiple times to ensure consistent list output.
+- `force_list=None`: Force list values for specific elements. Can be a boolean (True/False), a tuple of element names to force lists for, or a callable function that receives (path, key, value) and returns True/False. Useful for elements that may appear once or multiple times to ensure consistent list output. In streaming mode, `force_list` applies to retained values. With `process_comments=True`, use `postprocessor` to observe comments outside the streamed items as well.
 - `item_depth=0`: Depth at which to call `item_callback`.
 - `item_callback=lambda *args: True`: Function called on items at `item_depth`.
 - `comment_key='#comment'`: Key used for XML comments when `process_comments=True`. Only used when `process_comments=True`. Comments can be preserved but multiple top-level comments may not retain order.
@@ -240,6 +244,8 @@ Convert a Python dictionary back into XML.
 - `encoding='utf-8'`: Encoding of the output XML.
 - `bytes_errors='replace'`: Error handler used when decoding byte values during unparse (for example `'replace'`, `'strict'`, `'ignore'`).
 - `full_document=True`: Include XML declaration if True.
+- `namespaces` maps namespace URIs to output prefixes. For a full document, declare each prefix you use on the element or an ancestor, for example `'@xmlns': {'b': 'urn:books'}`. The standard `xml` prefix is predefined. A fragment (`full_document=False`) may use prefixes declared by its enclosing document.
+- `namespace_separator` defaults to `:` and separates the URI from the local name in dictionary keys. XML output always uses a colon between the prefix and local name.
 - `short_empty_elements=False`: Use short tags for empty elements (`<tag/>`).
 - `attr_prefix='@'`: Prefix for dictionary keys representing attributes.
 - `cdata_key='#text'`: Key for text content in the dictionary.
@@ -301,6 +307,8 @@ The `force_list` parameter can be used to selectively force list values for spec
 
 ## Ok, how do I get it?
 
+xmltodict requires Python 3.11 or newer.
+
 ### Using pypi
 
 You just need to
@@ -346,21 +354,13 @@ $ sudo apt install python-xmltodict
 
 ### FreeBSD
 
-There is an [official FreeBSD port for xmltodict](https://svnweb.freebsd.org/ports/head/devel/py-xmltodict/).
-
-```sh
-$ pkg install py36-xmltodict
-```
+There is an [official FreeBSD port for xmltodict](https://cgit.freebsd.org/ports/tree/devel/py-xmltodict).
 
 ### openSUSE/SLE (SLE 15, Leap 15, Tumbleweed)
 
 There is an [official openSUSE package for xmltodict](https://software.opensuse.org/package/python-xmltodict).
 
 ```sh
-# Python2
-$ zypper in python2-xmltodict
-
-# Python3
 $ zypper in python3-xmltodict
 ```
 

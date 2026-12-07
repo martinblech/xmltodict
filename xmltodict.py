@@ -7,6 +7,11 @@ from xml.sax.xmlreader import AttributesImpl
 from io import StringIO
 from collections.abc import Iterator, Mapping
 import codecs
+import re
+
+_INVALID_XML_CHARS = re.compile(
+    '[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
+)
 
 class ParsingInterrupted(Exception):
     pass
@@ -33,6 +38,7 @@ class _DictSAXHandler:
         self.path = []
         self.stack = []
         self.data = []
+        self._separator_pending = False
         self.item = None
         self.item_depth = item_depth
         self.xml_attribs = xml_attribs
@@ -75,6 +81,7 @@ class _DictSAXHandler:
         self.namespace_declarations[prefix or ''] = uri
 
     def startElement(self, full_name, attrs):
+        self._separator_pending = True
         name = self._build_name(full_name)
         attrs = self._attrs_to_dict(attrs)
         if self.namespace_declarations:
@@ -102,13 +109,14 @@ class _DictSAXHandler:
             self.data = []
 
     def endElement(self, full_name):
+        self._separator_pending = True
         name = self._build_name(full_name)
         # If we just closed an item at the streaming depth, emit it and drop it
         # without attaching it back to its parent. This avoids accumulating all
         # streamed items in memory when using item_depth > 0.
         if len(self.path) == self.item_depth:
             data = (None if not self.data
-                    else self.cdata_separator.join(self.data))
+                    else ''.join(self.data))
             item = self.item
             if self.strip_whitespace and data:
                 data = data.strip() or None
@@ -134,7 +142,7 @@ class _DictSAXHandler:
             return
         if self.stack:
             data = (None if not self.data
-                    else self.cdata_separator.join(self.data))
+                    else ''.join(self.data))
             item = self.item
             self.item, self.data = self.stack.pop()
             if self.strip_whitespace and data:
@@ -153,14 +161,23 @@ class _DictSAXHandler:
         self.path.pop()
 
     def characters(self, data):
-        if not self.data:
-            self.data = [data]
-        else:
-            self.data.append(data)
+        if len(self.path) < self.item_depth:
+            return
+        # Expat can split one text node across input chunks or buffer flushes.
+        # Separate only text interrupted by an element or a processed comment.
+        if self.data and self._separator_pending and self.cdata_separator:
+            self.data.append(self.cdata_separator)
+        self.data.append(data)
+        self._separator_pending = False
 
     def comments(self, data):
+        self._separator_pending = True
         if self.strip_whitespace:
             data = data.strip()
+        if len(self.path) < self.item_depth:
+            if self.postprocessor is not None:
+                self.postprocessor(self.path, self.comment_key, data)
+            return
         self.item = self.push_data(self.item, self.comment_key, data)
 
     def push_data(self, item, key, data):
@@ -416,6 +433,17 @@ def _validate_name(value, kind):
         raise ValueError(f"Invalid {kind} name: whitespace not allowed")
 
 
+def _validate_text(value, kind):
+    # Avoid the Unicode regex scan on long, printable ASCII values.
+    if len(value) >= 256 and str.isascii(value) and str.isprintable(value):
+        return value
+    if _INVALID_XML_CHARS.search(value):
+        raise ValueError(
+            f"Invalid {kind} value: characters not allowed in XML"
+        )
+    return value
+
+
 def _validate_comment(value):
     if isinstance(value, bytes):
         try:
@@ -428,25 +456,42 @@ def _validate_comment(value):
         raise ValueError("Comment text cannot contain '--'")
     if value.endswith("-"):
         raise ValueError("Comment text cannot end with '-'")
-    return value
+    return _validate_text(value, "comment")
 
 
-def _process_namespace(name, namespaces, ns_sep=':', attr_prefix='@'):
+def _process_namespace(name, namespaces, ns_sep=':', attribute=False):
     if not isinstance(name, str):
         return name
     if not namespaces:
         return name
     try:
-        ns, name = name.rsplit(ns_sep, 1)
+        ns, local_name = name.rsplit(ns_sep, 1)
     except ValueError:
-        pass
-    else:
-        ns_res = namespaces.get(
-            ns[len(attr_prefix):] if ns.startswith(attr_prefix) else ns)
-        name = '{}{}{}{}'.format(
-            attr_prefix if ns.startswith(attr_prefix) else '',
-            ns_res, ns_sep, name) if ns_res else name
-    return name
+        return name
+    if attribute and name.startswith(('xmlns:', 'xml:')) and ns not in namespaces:
+        return name
+    prefix = namespaces.get(ns)
+    return f'{prefix}:{local_name}' if prefix else local_name
+
+
+def _enter_namespace_scope(key, attrs, declared_prefixes):
+    added = set()
+    names = [key]
+    for name, uri in attrs.items():
+        if name.startswith('xmlns:'):
+            prefix = name[6:]
+            if not uri:
+                raise ValueError(f"Empty namespace URI for prefix {prefix!r}")
+            if prefix not in declared_prefixes:
+                added.add(prefix)
+        else:
+            names.append(name)
+    declared_prefixes.update(added)
+    for name in names:
+        prefix, colon, _ = name.partition(':')
+        if colon and prefix not in declared_prefixes:
+            raise ValueError(f"Undeclared namespace prefix {prefix!r} in {name!r}")
+    return added
 
 
 def _emit(key, value, content_handler,
@@ -463,7 +508,8 @@ def _emit(key, value, content_handler,
           expand_iter=None,
           encoding='utf-8',
           bytes_errors='replace',
-          comment_key='#comment'):
+          comment_key='#comment',
+          declared_prefixes=None):
     if isinstance(key, str) and key == comment_key:
         comments_list = value if isinstance(value, list) else [value]
         if isinstance(indent, int):
@@ -483,7 +529,7 @@ def _emit(key, value, content_handler,
                 content_handler.ignorableWhitespace(newl)
         return
 
-    key = _process_namespace(key, namespaces, namespace_separator, '')
+    key = _process_namespace(key, namespaces, namespace_separator)
     if preprocessor is not None:
         result = preprocessor(key, value)
         if result is None:
@@ -516,23 +562,23 @@ def _emit(key, value, content_handler,
                     cdata = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
                 continue
             if isinstance(ik, str) and ik.startswith(attr_prefix):
-                ik = _process_namespace(ik, namespaces, namespace_separator,
-                                        attr_prefix)
                 if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
                         attr = 'xmlns{}'.format(f':{k}' if k else '')
-                        attrs[attr] = '' if v is None else _convert_value_to_string(
+                        uri = '' if v is None else _convert_value_to_string(
                             v, encoding=encoding, bytes_errors=bytes_errors
                         )
+                        attrs[attr] = _validate_text(uri, "attribute")
                     continue
                 if iv is None:
                     iv = ''
                 elif not isinstance(iv, str):
                     iv = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
-                attr_name = ik[len(attr_prefix) :]
+                attr_name = _process_namespace(ik[len(attr_prefix):], namespaces,
+                                               namespace_separator, attribute=True)
                 _validate_name(attr_name, "attribute")
-                attrs[attr_name] = iv
+                attrs[attr_name] = _validate_text(iv, "attribute")
                 continue
             if isinstance(iv, list) and not iv:
                 continue # Skip empty lists to avoid creating empty child elements
@@ -541,6 +587,8 @@ def _emit(key, value, content_handler,
             indent = ' ' * indent
         if pretty:
             content_handler.ignorableWhitespace(depth * indent)
+        if declared_prefixes is not None:
+            added_prefixes = _enter_namespace_scope(key, attrs, declared_prefixes)
         content_handler.startElement(key, AttributesImpl(attrs))
         if pretty and children:
             content_handler.ignorableWhitespace(newl)
@@ -550,12 +598,15 @@ def _emit(key, value, content_handler,
                   pretty, newl, indent, namespaces=namespaces,
                   namespace_separator=namespace_separator,
                   expand_iter=expand_iter, encoding=encoding,
-                  bytes_errors=bytes_errors, comment_key=comment_key)
+                  bytes_errors=bytes_errors, comment_key=comment_key,
+                  declared_prefixes=declared_prefixes)
         if cdata is not None:
-            content_handler.characters(cdata)
+            content_handler.characters(_validate_text(cdata, "text"))
         if pretty and children:
             content_handler.ignorableWhitespace(depth * indent)
         content_handler.endElement(key)
+        if declared_prefixes is not None:
+            declared_prefixes.difference_update(added_prefixes)
         if pretty and depth:
             content_handler.ignorableWhitespace(newl)
 
@@ -607,12 +658,12 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if output is None:
         output = StringIO()
         must_return = True
-    if short_empty_elements:
-        content_handler = _XMLGenerator(output, encoding, True)
-    else:
-        content_handler = _XMLGenerator(output, encoding)
+    content_handler = _XMLGenerator(
+        output, encoding, short_empty_elements=bool(short_empty_elements)
+    )
     if full_document:
         content_handler.startDocument()
+    declared_prefixes = {'xml'} if full_document and kwargs.get('namespaces') else None
     seen_root = False
     for key, value in input_dict.items():
         if key != comment_key and full_document and seen_root:
@@ -625,6 +676,7 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
             encoding=encoding,
             bytes_errors=bytes_errors,
             comment_key=comment_key,
+            declared_prefixes=declared_prefixes,
             **kwargs,
         )
         if key != comment_key:
@@ -634,12 +686,7 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if full_document:
         content_handler.endDocument()
     if must_return:
-        value = output.getvalue()
-        try:  # pragma no cover
-            value = value.decode(encoding)
-        except AttributeError:  # pragma no cover
-            pass
-        return value
+        return output.getvalue()
 
 
 if __name__ == '__main__':  # pragma: no cover
