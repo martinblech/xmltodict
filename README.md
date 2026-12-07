@@ -307,7 +307,7 @@ The `force_list` parameter can be used to selectively force list values for spec
 
 ## Ok, how do I get it?
 
-Starting with 1.1.0, xmltodict requires Python 3.11 or newer. For Python 3.9 or 3.10, use [xmltodict 1.0.6](https://pypi.org/project/xmltodict/1.0.6/).
+xmltodict requires Python 3.11 or newer.
 
 ### Using pypi
 
