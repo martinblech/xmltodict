@@ -36,6 +36,19 @@ def test_attrib():
     assert unparse(obj) == unparse(parse(unparse(obj)))
 
 
+@pytest.mark.parametrize('cdata_key', ['#text', '_text'])
+def test_force_list_text_roundtrip(cdata_key):
+    xml = '<item id="1">Tea &amp; coffee</item>'
+    obj = parse(xml, force_list=True, cdata_key=cdata_key)
+    assert obj == {'item': [{'@id': '1', cdata_key: ['Tea & coffee']}]}
+    assert unparse(obj, cdata_key=cdata_key, full_document=False) == xml
+
+
+def test_force_list_text_is_validated():
+    with pytest.raises(ValueError, match='Invalid text value'):
+        unparse({'item': {'#text': ['bad\x00text']}})
+
+
 def test_attrib_and_cdata():
     obj = {'a': {'@href': 'x', '#text': 'y'}}
     assert obj == parse(unparse(obj))
