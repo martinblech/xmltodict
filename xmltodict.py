@@ -5,8 +5,7 @@ from xml.parsers import expat
 from xml.sax.saxutils import XMLGenerator, escape
 from xml.sax.xmlreader import AttributesImpl
 from io import StringIO
-from inspect import isgenerator
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 import codecs
 import re
 
@@ -227,7 +226,8 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
           namespace_separator=':', disable_entities=True, process_comments=False, **kwargs):
     """Parse the given XML input and convert it into a dictionary.
 
-    `xml_input` can either be a `string`, a file-like object, or a generator of strings.
+    `xml_input` can be a string, a bytes object, a file-like object, or an
+    iterator of text or byte chunks.
 
     If `xml_attribs` is `True`, element attributes are put in the dictionary
     among regular child elements, using `@` as a prefix to avoid collisions. If
@@ -387,7 +387,7 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
         parser.EntityDeclHandler = _forbid_entities
     if hasattr(xml_input, 'read'):
         parser.ParseFile(xml_input)
-    elif isgenerator(xml_input):
+    elif isinstance(xml_input, Iterator):
         for chunk in xml_input:
             parser.Parse(chunk, False)
         parser.Parse(b'', True)
@@ -456,7 +456,7 @@ def _validate_comment(value):
         raise ValueError("Comment text cannot contain '--'")
     if value.endswith("-"):
         raise ValueError("Comment text cannot end with '-'")
-    return value
+    return _validate_text(value, "comment")
 
 
 def _process_namespace(name, namespaces, ns_sep=':', attribute=False):
@@ -661,10 +661,9 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if output is None:
         output = StringIO()
         must_return = True
-    if short_empty_elements:
-        content_handler = _XMLGenerator(output, encoding, True)
-    else:
-        content_handler = _XMLGenerator(output, encoding)
+    content_handler = _XMLGenerator(
+        output, encoding, short_empty_elements=bool(short_empty_elements)
+    )
     if full_document:
         content_handler.startDocument()
     declared_prefixes = {'xml'} if full_document and kwargs.get('namespaces') else None
@@ -690,12 +689,7 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if full_document:
         content_handler.endDocument()
     if must_return:
-        value = output.getvalue()
-        try:  # pragma no cover
-            value = value.decode(encoding)
-        except AttributeError:  # pragma no cover
-            pass
-        return value
+        return output.getvalue()
 
 
 if __name__ == '__main__':  # pragma: no cover

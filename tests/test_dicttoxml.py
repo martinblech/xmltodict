@@ -287,6 +287,13 @@ def test_unparse_rejects_control_chars_in_text():
             unparse({"a": bad}, full_document=False)
 
 
+@pytest.mark.parametrize('bad', ['x\x08y', 'x\x00y', 'x\x1by', '\ufffe',
+                                 '\ud800'])
+def test_unparse_rejects_control_chars_in_comment(bad):
+    with pytest.raises(ValueError, match="comment value"):
+        unparse({"a": {"#comment": bad}}, full_document=False)
+
+
 def test_unparse_rejects_control_chars_in_attribute():
     with pytest.raises(ValueError, match="attribute value"):
         unparse({"a": {"@k": "v\x01"}}, full_document=False)

@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/martinblech/xmltodict/compare/v1.0.6...v1.1.0) (2026-12-07)
+
+
+### Features
+
+* **parse:** accept iterators of XML chunks ([#448](https://github.com/martinblech/xmltodict/issues/448)) ([93b3778](https://github.com/martinblech/xmltodict/commit/93b377838f02e46a0a449868580ea2bed0dbcbef))
+* require Python 3.11 or newer ([#453](https://github.com/martinblech/xmltodict/issues/453)) ([4e0df71](https://github.com/martinblech/xmltodict/commit/4e0df714ccab4b821c3133b395f095bf37fa7cfc))
+
+
+### Bug Fixes
+
+* **unparse:** reject control characters in comments ([#452](https://github.com/martinblech/xmltodict/issues/452)) ([45a3cd2](https://github.com/martinblech/xmltodict/commit/45a3cd2166d5d1281cf8dc65d6d050e5a5cb008c))
+
 ## [1.0.6](https://github.com/martinblech/xmltodict/compare/v1.0.5...v1.0.6) (2026-12-04)
 
 1.0.6 is the last planned release supporting Python 3.9 and 3.10. The planned minimum for 1.1.0 is Python 3.11. [Python support plan](https://github.com/martinblech/xmltodict/issues/443)
