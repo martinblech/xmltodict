@@ -234,19 +234,28 @@ def _install_parse_limits(parser, handler, max_depth, max_nodes):
             raise ValueError(f"{name} must be a positive integer or None")
 
     nodes = 0
+    rejected = False
 
     def start_element(name, attrs):
-        nonlocal nodes
+        nonlocal nodes, rejected
         if max_depth is not None and len(handler.path) + 1 > max_depth:
+            rejected = True
             raise ParsingLimitExceeded("max_depth exceeded")
         if max_nodes is not None:
             # Expat supplies ordered attributes as alternating names and values.
             nodes += 1 + (len(attrs) if isinstance(attrs, dict) else len(attrs) // 2)
             if nodes > max_nodes:
+                rejected = True
                 raise ParsingLimitExceeded("max_nodes exceeded")
         handler.startElement(name, attrs)
 
+    def end_element(name):
+        # PyPy can deliver an empty element's end event after its start raised.
+        if not rejected:
+            handler.endElement(name)
+
     parser.StartElementHandler = start_element
+    parser.EndElementHandler = end_element
     if max_nodes is not None:
         # With namespace processing, declarations arrive before their element.
         def start_namespace(prefix, uri):
@@ -419,9 +428,9 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
     parser.ordered_attributes = True
     parser.StartNamespaceDeclHandler = handler.startNamespaceDecl
     parser.StartElementHandler = handler.startElement
+    parser.EndElementHandler = handler.endElement
     if max_depth is not None or max_nodes is not None:
         _install_parse_limits(parser, handler, max_depth, max_nodes)
-    parser.EndElementHandler = handler.endElement
     parser.CharacterDataHandler = handler.characters
     if process_comments:
         parser.CommentHandler = handler.comments

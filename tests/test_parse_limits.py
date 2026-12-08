@@ -68,13 +68,14 @@ def test_callback_interrupt_preserved():
               item_callback=lambda path, item: False)
 
 
-def test_prevents_rejected_element_processing():
+@pytest.mark.parametrize('option', ['max_depth', 'max_nodes'])
+def test_prevents_rejected_element_processing(option):
     processed = []
     def postprocessor(path, key, value):
         processed.append(key)
         return key, value
     with pytest.raises(ParsingLimitExceeded):
-        parse('<r><x a="1"/></r>', max_nodes=1, postprocessor=postprocessor)
+        parse('<r><x a="1"/></r>', postprocessor=postprocessor, **{option: 1})
     assert processed == []
 
 
