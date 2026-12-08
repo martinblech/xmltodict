@@ -10,12 +10,14 @@ def test_invalid_limits(option, value):
         parse('<r/>', **{option: value})
 
 
-@pytest.mark.parametrize('kind', ['string', 'file', 'generator'])
+@pytest.mark.parametrize('kind', ['string', 'file', 'generator', 'iterator'])
 def test_depth_boundary(kind):
     xml = '<r><a><b/></a></r>'
     def source():
         if kind == 'file':
             return io.BytesIO(xml.encode())
+        if kind == 'iterator':
+            return iter(xml)
         if kind == 'generator':
             return (xml[i:i+2] for i in range(0, len(xml), 2))
         return xml
@@ -86,12 +88,14 @@ def test_entity_default_preserved():
         parse('<!DOCTYPE r [<!ENTITY x "a">]><r>&x;</r>', max_nodes=4)
 
 
-@pytest.mark.parametrize('kind', ['string', 'file', 'generator'])
+@pytest.mark.parametrize('kind', ['string', 'file', 'generator', 'iterator'])
 def test_node_boundary_input_modes(kind):
     xml = '<r a="1"><x/></r>'
     def source():
         if kind == 'file':
             return io.BytesIO(xml.encode())
+        if kind == 'iterator':
+            return iter(xml)
         if kind == 'generator':
             return (xml[i:i+2] for i in range(0, len(xml), 2))
         return xml

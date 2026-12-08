@@ -38,18 +38,7 @@ class _DictSAXHandler:
         namespaces=None,
         force_list=None,
         comment_key="#comment",
-        max_depth=None,
-        max_nodes=None,
     ):
-        for name, limit in (("max_depth", max_depth), ("max_nodes", max_nodes)):
-            if limit is not None and (isinstance(limit, bool)
-                                      or not isinstance(limit, int)
-                                      or limit <= 0):
-                raise ValueError(f"{name} must be a positive integer or None")
-        self.max_depth = max_depth
-        self.max_nodes = max_nodes
-        self.node_count = 0
-        self.namespace_count = 0
         self.path = []
         self.stack = []
         self.data = []
@@ -93,21 +82,10 @@ class _DictSAXHandler:
         return self.dict_constructor(zip(attrs[0::2], attrs[1::2]))
 
     def startNamespaceDecl(self, prefix, uri):
-        self.namespace_count += 1
         self.namespace_declarations[prefix or ''] = uri
 
     def startElement(self, full_name, attrs):
         self._separator_pending = True
-        depth = len(self.path) + 1
-        if self.max_depth is not None and depth > self.max_depth:
-            raise ParsingLimitExceeded("max_depth exceeded")
-        if self.max_nodes is not None:
-            attribute_count = len(attrs) if isinstance(attrs, dict) else len(attrs) // 2
-            nodes = self.node_count + 1 + attribute_count + self.namespace_count
-            if nodes > self.max_nodes:
-                raise ParsingLimitExceeded("max_nodes exceeded")
-            self.node_count = nodes
-        self.namespace_count = 0
         name = self._build_name(full_name)
         attrs = self._attrs_to_dict(attrs)
         if self.namespace_declarations:
@@ -246,6 +224,37 @@ class _DictSAXHandler:
             return key in self.force_cdata
         except TypeError:
             return self.force_cdata(self.path[:-1], key, value)
+
+
+def _install_parse_limits(parser, handler, max_depth, max_nodes):
+    for name, limit in (("max_depth", max_depth), ("max_nodes", max_nodes)):
+        if limit is not None and (
+            isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0
+        ):
+            raise ValueError(f"{name} must be a positive integer or None")
+
+    nodes = 0
+
+    def start_element(name, attrs):
+        nonlocal nodes
+        if max_depth is not None and len(handler.path) + 1 > max_depth:
+            raise ParsingLimitExceeded("max_depth exceeded")
+        if max_nodes is not None:
+            # Expat supplies ordered attributes as alternating names and values.
+            nodes += 1 + (len(attrs) if isinstance(attrs, dict) else len(attrs) // 2)
+            if nodes > max_nodes:
+                raise ParsingLimitExceeded("max_nodes exceeded")
+        handler.startElement(name, attrs)
+
+    parser.StartElementHandler = start_element
+    if max_nodes is not None:
+        # With namespace processing, declarations arrive before their element.
+        def start_namespace(prefix, uri):
+            nonlocal nodes
+            nodes += 1
+            handler.startNamespaceDecl(prefix, uri)
+
+        parser.StartNamespaceDeclHandler = start_namespace
 
 
 def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
@@ -397,7 +406,6 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
         indentation or padding intact.
     """
     handler = _DictSAXHandler(namespace_separator=namespace_separator,
-                              max_depth=max_depth, max_nodes=max_nodes,
                               **kwargs)
     if isinstance(xml_input, str):
         encoding = encoding or 'utf-8'
@@ -411,6 +419,8 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
     parser.ordered_attributes = True
     parser.StartNamespaceDeclHandler = handler.startNamespaceDecl
     parser.StartElementHandler = handler.startElement
+    if max_depth is not None or max_nodes is not None:
+        _install_parse_limits(parser, handler, max_depth, max_nodes)
     parser.EndElementHandler = handler.endElement
     parser.CharacterDataHandler = handler.characters
     if process_comments:
@@ -751,4 +761,3 @@ if __name__ == '__main__':  # pragma: no cover
             handle_item([], root)
     except KeyboardInterrupt:
         pass
-
