@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/martinblech/xmltodict/compare/v1.1.0...v1.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **unparse:** preserve force_list text ([#456](https://github.com/martinblech/xmltodict/issues/456)) ([596b898](https://github.com/martinblech/xmltodict/commit/596b898258103209aab067429ec246bf8c665ab9))
+
 ## [1.1.0](https://github.com/martinblech/xmltodict/compare/v1.0.6...v1.1.0) (2026-12-07)
 
 
