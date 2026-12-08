@@ -17,6 +17,10 @@ class ParsingInterrupted(Exception):
     pass
 
 
+class ParsingLimitExceeded(ValueError):
+    """An optional XML depth or node limit was exceeded."""
+
+
 class _DictSAXHandler:
     def __init__(
         self,
@@ -222,12 +226,61 @@ class _DictSAXHandler:
             return self.force_cdata(self.path[:-1], key, value)
 
 
+def _install_parse_limits(parser, handler, max_depth, max_nodes):
+    for name, limit in (("max_depth", max_depth), ("max_nodes", max_nodes)):
+        if limit is not None and (
+            isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0
+        ):
+            raise ValueError(f"{name} must be a positive integer or None")
+
+    nodes = 0
+    rejected = False
+
+    def start_element(name, attrs):
+        nonlocal nodes, rejected
+        if max_depth is not None and len(handler.path) + 1 > max_depth:
+            rejected = True
+            raise ParsingLimitExceeded("max_depth exceeded")
+        if max_nodes is not None:
+            # Expat supplies ordered attributes as alternating names and values.
+            nodes += 1 + (len(attrs) if isinstance(attrs, dict) else len(attrs) // 2)
+            if nodes > max_nodes:
+                rejected = True
+                raise ParsingLimitExceeded("max_nodes exceeded")
+        handler.startElement(name, attrs)
+
+    def end_element(name):
+        # PyPy can deliver an empty element's end event after its start raised.
+        if not rejected:
+            handler.endElement(name)
+
+    parser.StartElementHandler = start_element
+    parser.EndElementHandler = end_element
+    if max_nodes is not None:
+        # With namespace processing, declarations arrive before their element.
+        def start_namespace(prefix, uri):
+            nonlocal nodes
+            nodes += 1
+            handler.startNamespaceDecl(prefix, uri)
+
+        parser.StartNamespaceDeclHandler = start_namespace
+
+
 def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
-          namespace_separator=':', disable_entities=True, process_comments=False, **kwargs):
+          namespace_separator=':', disable_entities=True, process_comments=False,
+          max_depth=None, max_nodes=None, **kwargs):
     """Parse the given XML input and convert it into a dictionary.
 
     `xml_input` can be a string, a bytes object, a file-like object, or an
     iterator of text or byte chunks.
+
+    `max_depth` and `max_nodes` are optional positive integer limits; `None`
+    disables each limit. Root depth is one. Nodes count elements, attributes
+    and namespace declarations cumulatively across the whole document,
+    including streaming items and attributes omitted by `xml_attribs=False`.
+    Text and comments do not count. Exceeding a limit raises
+    `ParsingLimitExceeded` before the element is added to the result tree.
+    These limits do not bound input bytes, text size or total memory use.
 
     If `xml_attribs` is `True`, element attributes are put in the dictionary
     among regular child elements, using `@` as a prefix to avoid collisions. If
@@ -376,6 +429,8 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
     parser.StartNamespaceDeclHandler = handler.startNamespaceDecl
     parser.StartElementHandler = handler.startElement
     parser.EndElementHandler = handler.endElement
+    if max_depth is not None or max_nodes is not None:
+        _install_parse_limits(parser, handler, max_depth, max_nodes)
     parser.CharacterDataHandler = handler.characters
     if process_comments:
         parser.CommentHandler = handler.comments
