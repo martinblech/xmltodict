@@ -924,3 +924,20 @@ def test_postprocessor_list_cdata_uses_child_list_keys():
     xml = '<r><i><x>one</x><x>two</x>tail</i></r>'
     result = parse(xml, cdata_key='x', postprocessor=postprocessor)
     assert result['r']['i']['x'] == [['one'], ['two'], ['tail']]
+
+
+def test_key_normalizing_dict_constructor_groups_siblings():
+    class CaseInsensitiveDict(dict):
+        def __setitem__(self, key, value):
+            super().__setitem__(key.lower(), value)
+
+        def __getitem__(self, key):
+            return super().__getitem__(key.lower())
+
+        def __contains__(self, key):
+            return super().__contains__(key.lower())
+
+    xml = '<r><A>1</A><a>2</a><A>3</A></r>'
+    assert parse(xml, dict_constructor=CaseInsensitiveDict) == {
+        'r': {'a': ['1', '2', '3']},
+    }

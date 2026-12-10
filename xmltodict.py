@@ -38,9 +38,10 @@ class _DictSAXHandler:
         self.path = []
         self.stack = []
         self.data = []
-        # Keys of self.item whose list values were built by push_data, as
-        # opposed to list values returned by a postprocessor.
-        self.list_keys = set()
+        # ids of the list values in self.item that push_data built, as
+        # opposed to lists returned by a postprocessor. Tracked by identity,
+        # not key, so dict_constructors that normalize keys still work.
+        self.own_lists = set()
         self._separator_pending = False
         self.item = None
         self.item_depth = item_depth
@@ -94,7 +95,7 @@ class _DictSAXHandler:
             self.namespace_declarations = self.dict_constructor()
         self.path.append((name, attrs or None))
         if len(self.path) >= self.item_depth:
-            self.stack.append((self.item, self.data, self.list_keys))
+            self.stack.append((self.item, self.data, self.own_lists))
             if self.xml_attribs:
                 attr_entries = []
                 for key, value in attrs.items():
@@ -110,7 +111,7 @@ class _DictSAXHandler:
                 attrs = None
             self.item = attrs or None
             self.data = []
-            self.list_keys = set()
+            self.own_lists = set()
 
     def endElement(self, full_name):
         self._separator_pending = True
@@ -138,19 +139,19 @@ class _DictSAXHandler:
             # Reset state for the parent context without keeping a reference to
             # the emitted item.
             if self.stack:
-                self.item, self.data, self.list_keys = self.stack.pop()
+                self.item, self.data, self.own_lists = self.stack.pop()
             else:
                 self.item = None
                 self.data = []
-                self.list_keys = set()
+                self.own_lists = set()
             self.path.pop()
             return
         if self.stack:
             data = (None if not self.data
                     else ''.join(self.data))
             item = self.item
-            item_list_keys = self.list_keys
-            self.item, self.data, self.list_keys = self.stack.pop()
+            item_own_lists = self.own_lists
+            self.item, self.data, self.own_lists = self.stack.pop()
             if self.strip_whitespace and data:
                 data = data.strip() or None
             if data and self._should_force_cdata(name, data) and item is None:
@@ -158,14 +159,14 @@ class _DictSAXHandler:
             if item is not None:
                 if data:
                     self.push_data(item, self.cdata_key, data,
-                                   item_list_keys)
+                                   item_own_lists)
                 self.item = self.push_data(self.item, name, item)
             else:
                 self.item = self.push_data(self.item, name, data)
         else:
             self.item = None
             self.data = []
-            self.list_keys = set()
+            self.own_lists = set()
         self.path.pop()
 
     def characters(self, data):
@@ -188,9 +189,9 @@ class _DictSAXHandler:
             return
         self.item = self.push_data(self.item, self.comment_key, data)
 
-    def push_data(self, item, key, data, list_keys=None):
-        if list_keys is None:
-            list_keys = self.list_keys
+    def push_data(self, item, key, data, own_lists=None):
+        if own_lists is None:
+            own_lists = self.own_lists
         if self.postprocessor is not None:
             result = self.postprocessor(self.path, key, data)
             if result is None:
@@ -199,15 +200,16 @@ class _DictSAXHandler:
         if item is None:
             item = self.dict_constructor()
         if key in item:
-            if key in list_keys:
-                item[key].append(data)
+            value = item[key]
+            if id(value) in own_lists:
+                value.append(data)
             else:
-                item[key] = [item[key], data]
-                list_keys.add(key)
+                value = item[key] = [value, data]
+                own_lists.add(id(value))
         else:
             if self._should_force_list(key, data):
-                item[key] = [data]
-                list_keys.add(key)
+                value = item[key] = [data]
+                own_lists.add(id(value))
             else:
                 item[key] = data
         return item
