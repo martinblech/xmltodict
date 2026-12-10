@@ -907,3 +907,20 @@ def test_postprocessor_list_comment_is_not_merged():
     assert parse(xml, process_comments=True, postprocessor=postprocessor) == {
         'r': {'#comment': [['a', 'b'], ['c']]},
     }
+
+
+def test_postprocessor_list_cdata_uses_child_list_keys():
+    # The cdata of <i> is pushed into <i>'s dict after the parser has gone
+    # back to the parent's state, so it must be checked against <i>'s own
+    # list keys, not the parent's.
+    def postprocessor(path, key, value):
+        return key, [value] if key == 'x' and isinstance(value, str) else value
+
+    xml = '<r><x>one</x><x>two</x><i><x>three</x>tail</i></r>'
+    result = parse(xml, cdata_key='x', postprocessor=postprocessor)
+    assert result['r']['x'] == [['one'], ['two']]
+    assert result['r']['i']['x'] == [['three'], ['tail']]
+
+    xml = '<r><i><x>one</x><x>two</x>tail</i></r>'
+    result = parse(xml, cdata_key='x', postprocessor=postprocessor)
+    assert result['r']['i']['x'] == [['one'], ['two'], ['tail']]
