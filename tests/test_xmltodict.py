@@ -855,3 +855,89 @@ def test_defaultdict_constructor_with_force_list_and_postprocessor():
                    dict_constructor=partial(defaultdict, dict),
                    force_list=('b',), postprocessor=lambda p, k, v: (k, v) if k != 'c' else None)
     assert result == {'a': {'b': ['1']}}
+
+
+def test_postprocessor_list_values_are_not_merged_with_siblings():
+    shared = ['a', 'b']
+
+    def postprocessor(path, key, value):
+        if key == 'tags':
+            return key, shared if value == 'a,b' else value.split(',')
+        return key, value
+
+    xml = '<r><tags>a,b</tags><tags>c</tags></r>'
+    assert parse(xml, postprocessor=postprocessor) == {
+        'r': {'tags': [['a', 'b'], ['c']]},
+    }
+    assert shared == ['a', 'b']
+
+    xml = '<r><tags>c</tags><tags>a,b</tags><tags>d</tags></r>'
+    assert parse(xml, postprocessor=postprocessor) == {
+        'r': {'tags': [['c'], ['a', 'b'], ['d']]},
+    }
+    assert shared == ['a', 'b']
+
+
+def test_postprocessor_list_values_with_force_list():
+    def postprocessor(path, key, value):
+        return key, value.split(',') if key == 'tags' else value
+
+    xml = '<r><tags>a,b</tags><tags>c</tags></r>'
+    assert parse(xml, postprocessor=postprocessor, force_list=('tags',)) == {
+        'r': {'tags': [['a', 'b'], ['c']]},
+    }
+
+
+def test_streaming_postprocessor_list_values_are_not_merged():
+    def postprocessor(path, key, value):
+        return key, value.split(',') if key == 'tags' else value
+
+    items = []
+    xml = '<r><i><tags>a,b</tags><tags>c</tags></i></r>'
+    parse(xml, postprocessor=postprocessor, item_depth=2,
+          item_callback=lambda path, item: items.append(item) or True)
+    assert items == [{'tags': [['a', 'b'], ['c']]}]
+
+
+def test_postprocessor_list_comment_is_not_merged():
+    def postprocessor(path, key, value):
+        return key, value.split(',') if key == '#comment' else value
+
+    xml = '<r><!--a,b--><!--c--></r>'
+    assert parse(xml, process_comments=True, postprocessor=postprocessor) == {
+        'r': {'#comment': [['a', 'b'], ['c']]},
+    }
+
+
+def test_postprocessor_list_cdata_uses_child_list_keys():
+    # The cdata of <i> is pushed into <i>'s dict after the parser has gone
+    # back to the parent's state, so it must be checked against <i>'s own
+    # list keys, not the parent's.
+    def postprocessor(path, key, value):
+        return key, [value] if key == 'x' and isinstance(value, str) else value
+
+    xml = '<r><x>one</x><x>two</x><i><x>three</x>tail</i></r>'
+    result = parse(xml, cdata_key='x', postprocessor=postprocessor)
+    assert result['r']['x'] == [['one'], ['two']]
+    assert result['r']['i']['x'] == [['three'], ['tail']]
+
+    xml = '<r><i><x>one</x><x>two</x>tail</i></r>'
+    result = parse(xml, cdata_key='x', postprocessor=postprocessor)
+    assert result['r']['i']['x'] == [['one'], ['two'], ['tail']]
+
+
+def test_key_normalizing_dict_constructor_groups_siblings():
+    class CaseInsensitiveDict(dict):
+        def __setitem__(self, key, value):
+            super().__setitem__(key.lower(), value)
+
+        def __getitem__(self, key):
+            return super().__getitem__(key.lower())
+
+        def __contains__(self, key):
+            return super().__contains__(key.lower())
+
+    xml = '<r><A>1</A><a>2</a><A>3</A></r>'
+    assert parse(xml, dict_constructor=CaseInsensitiveDict) == {
+        'r': {'a': ['1', '2', '3']},
+    }
