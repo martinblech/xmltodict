@@ -470,8 +470,15 @@ def _process_namespace(name, namespaces, ns_sep=':', attribute=False):
         return name
     if attribute and name.startswith(('xmlns:', 'xml:')) and ns not in namespaces:
         return name
-    prefix = namespaces.get(ns)
-    return f'{prefix}:{local_name}' if prefix else local_name
+    if ns in namespaces:
+        prefix = namespaces[ns]
+        return f'{prefix}:{local_name}' if prefix else local_name
+    if ns and ns in namespaces.values():
+        # The key already carries a prefix, e.g. a dict produced by parse()
+        # with the same namespace map. Keep the prefix instead of treating
+        # it as an unmapped namespace URI and silently dropping it.
+        return f'{ns}:{local_name}'
+    return local_name
 
 
 def _enter_namespace_scope(key, attrs, declared_prefixes):

@@ -508,6 +508,33 @@ def test_fragment_can_use_a_namespace_declared_by_its_parent():
     assert xml == '<root><b:title>A</b:title></root>'
 
 
+@pytest.mark.parametrize('separator', [':', '_'])
+def test_prefix_keys_pass_through_when_namespaces_are_mapped(separator):
+    # Parsing with a namespace map produces prefix-qualified keys. Feeding
+    # such a dict back to unparse with the same map must keep the prefixes
+    # instead of reinterpreting them as namespace URIs and stripping them.
+    obj = {
+        'p' + separator + 'root': {
+            '@xmlns': {'p': 'urn:x'},
+            '@p' + separator + 'id': '7',
+            'p' + separator + 'child': {
+                '@p' + separator + 'id': '8',
+                '#text': 'v',
+            },
+        },
+    }
+    xml = unparse(obj, namespaces={'urn:x': 'p'},
+                  namespace_separator=separator)
+    assert '<p:child p:id="8">v</p:child>' in xml
+    assert parse(xml, process_namespaces=True) == {
+        'urn:x:root': {
+            '@xmlns': {'p': 'urn:x'},
+            '@urn:x:id': '7',
+            'urn:x:child': {'@urn:x:id': '8', '#text': 'v'},
+        },
+    }
+
+
 @pytest.mark.parametrize('namespaces', [{'urn:d': ''}, {'urn:other': 'p'}])
 def test_collapsed_attribute_local_name_can_start_with_attr_prefix(namespaces):
     obj = {'root': {'attr_urn:d:attr_code': '42'}}
