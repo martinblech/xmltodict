@@ -494,6 +494,15 @@ def _enter_namespace_scope(key, attrs, declared_prefixes):
     return added
 
 
+def _add_attribute(attrs, name, value):
+    # Distinct input keys can collapse to the same output attribute name
+    # (for example when two namespace URIs map to one prefix). XML forbids
+    # duplicate attributes, so reject instead of silently dropping a value.
+    if name in attrs:
+        raise ValueError(f"Duplicate attribute {name!r}")
+    attrs[name] = value
+
+
 def _emit(key, value, content_handler,
           attr_prefix='@',
           cdata_key='#text',
@@ -572,7 +581,7 @@ def _emit(key, value, content_handler,
                         uri = '' if v is None else _convert_value_to_string(
                             v, encoding=encoding, bytes_errors=bytes_errors
                         )
-                        attrs[attr] = _validate_text(uri, "attribute")
+                        _add_attribute(attrs, attr, _validate_text(uri, "attribute"))
                     continue
                 if iv is None:
                     iv = ''
@@ -581,7 +590,7 @@ def _emit(key, value, content_handler,
                 attr_name = _process_namespace(ik[len(attr_prefix):], namespaces,
                                                namespace_separator, attribute=True)
                 _validate_name(attr_name, "attribute")
-                attrs[attr_name] = _validate_text(iv, "attribute")
+                _add_attribute(attrs, attr_name, _validate_text(iv, "attribute"))
                 continue
             if isinstance(iv, list) and not iv:
                 continue # Skip empty lists to avoid creating empty child elements
