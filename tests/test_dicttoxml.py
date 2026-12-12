@@ -1090,3 +1090,26 @@ def test_carriage_returns_do_not_change_pretty_print_line_endings():
 
     assert '\r\n\t<item>before&#13;after</item>\r\n' in xml
     assert parse(xml) == obj
+
+
+@pytest.mark.parametrize('obj,kwargs', [
+    # Two namespace URIs mapped to the same prefix.
+    ({'root': {'@urn:one:x': '1', '@urn:two:x': '2'}},
+     {'namespaces': {'urn:one': 'p', 'urn:two': 'p'}}),
+    # A namespace URI mapped to no prefix collapses onto a plain attribute.
+    ({'root': {'@x': '1', '@urn:x': '2'}},
+     {'namespaces': {'urn': ''}}),
+    # An @xmlns mapping colliding with an explicit declaration.
+    ({'root': {'@xmlns': {'p': 'urn:one'}, '@xmlns:p': 'urn:two'}}, {}),
+    ({'root': {'@xmlns:p': 'urn:two', '@xmlns': {'p': 'urn:one'}}}, {}),
+])
+def test_unparse_rejects_duplicate_attributes(obj, kwargs):
+    with pytest.raises(ValueError, match='Duplicate attribute'):
+        unparse(obj, full_document=False, **kwargs)
+
+
+def test_unparse_keeps_distinct_attributes_after_namespace_mapping():
+    obj = {'root': {'@urn:one:x': '1', '@urn:two:x': '2'}}
+    xml = unparse(obj, full_document=False,
+                  namespaces={'urn:one': 'p', 'urn:two': 'q'})
+    assert xml == '<root p:x="1" q:x="2"></root>'
