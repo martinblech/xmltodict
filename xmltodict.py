@@ -4,7 +4,8 @@
 from xml.parsers import expat
 from xml.sax.saxutils import XMLGenerator, escape
 from xml.sax.xmlreader import AttributesImpl
-from io import StringIO
+from io import StringIO, TextIOBase
+from functools import partial
 from collections.abc import Iterator, Mapping
 import codecs
 import re
@@ -226,8 +227,8 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
           namespace_separator=':', disable_entities=True, process_comments=False, **kwargs):
     """Parse the given XML input and convert it into a dictionary.
 
-    `xml_input` can be a string, a bytes object, a file-like object, or an
-    iterator of text or byte chunks.
+    `xml_input` can be a string, a bytes object, a file-like object opened in
+    binary or text mode, or an iterator of text or byte chunks.
 
     If `xml_attribs` is `True`, element attributes are put in the dictionary
     among regular child elements, using `@` as a prefix to avoid collisions. If
@@ -385,6 +386,9 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
             raise ValueError("entities are disabled")
 
         parser.EntityDeclHandler = _forbid_entities
+    if isinstance(xml_input, TextIOBase):
+        # ParseFile() only reads bytes, so feed text streams in chunks.
+        xml_input = iter(partial(xml_input.read, 64 * 1024), '')
     if hasattr(xml_input, 'read'):
         parser.ParseFile(xml_input)
     elif isinstance(xml_input, Iterator):

@@ -1,7 +1,7 @@
 from xmltodict import parse, ParsingInterrupted
 import collections
 import pytest
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from xml.parsers.expat import ParserCreate
 from xml.parsers import expat
@@ -10,6 +10,43 @@ from xml.parsers import expat
 def test_string_vs_file():
     xml = '<a>data</a>'
     assert parse(xml) == parse(BytesIO(xml.encode('ascii')))
+
+
+def test_text_stream():
+    assert parse(StringIO('<a>café</a>')) == {'a': 'café'}
+
+
+@pytest.mark.parametrize('encoding', ['utf-8', 'latin-1', 'utf-16'])
+def test_text_mode_file(tmp_path, encoding):
+    path = tmp_path / 'doc.xml'
+    path.write_text(
+        f'<?xml version="1.0" encoding="{encoding}"?><a>café</a>',
+        encoding=encoding,
+    )
+    with open(path, encoding=encoding) as f:
+        assert parse(f) == {'a': 'café'}
+
+
+def test_text_stream_longer_than_one_chunk():
+    text = 'é' * 100_000
+    assert parse(StringIO(f'<a>{text}</a>')) == {'a': text}
+
+
+def test_text_stream_streaming():
+    items = []
+
+    def handler(path, item):
+        items.append(item)
+        return True
+
+    xml = StringIO('<a><b>1</b><b>2</b></a>')
+    assert parse(xml, item_depth=2, item_callback=handler) is None
+    assert items == ['1', '2']
+
+
+def test_incomplete_text_stream():
+    with pytest.raises(expat.ExpatError):
+        parse(StringIO('<a>'))
 
 
 @pytest.mark.parametrize('chunks', [
