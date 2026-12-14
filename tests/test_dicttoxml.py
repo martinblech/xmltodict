@@ -91,6 +91,22 @@ def test_multiple_roots():
         unparse({'a': ['1', '2', '3']})
 
 
+@pytest.mark.parametrize('obj, kwargs', [
+    ({'a': []}, {}),
+    ({'a': iter([])}, {}),
+    ({'a': '1'}, {'preprocessor': lambda key, value: None}),
+])
+def test_root_that_emits_nothing(obj, kwargs):
+    with pytest.raises(ValueError):
+        unparse(obj, **kwargs)
+
+
+def test_skipped_key_is_not_a_root():
+    assert unparse({'a': [], 'b': '1'}, full_document=False) == '<b>1</b>'
+    assert unparse({'a': [], 'b': '1'}) == (
+        '<?xml version="1.0" encoding="utf-8"?>\n<b>1</b>')
+
+
 def test_no_root_nofulldoc():
     assert unparse({}, full_document=False) == ''
 
