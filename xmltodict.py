@@ -510,6 +510,10 @@ def _emit(key, value, content_handler,
           bytes_errors='replace',
           comment_key='#comment',
           declared_prefixes=None):
+    """Emit `key` as one or more elements.
+
+    Returns True if at least one element was written.
+    """
     if isinstance(key, str) and key == comment_key:
         comments_list = value if isinstance(value, list) else [value]
         if isinstance(indent, int):
@@ -527,19 +531,21 @@ def _emit(key, value, content_handler,
             content_handler.comment(comment_text)
             if pretty:
                 content_handler.ignorableWhitespace(newl)
-        return
+        return False
 
     key = _process_namespace(key, namespaces, namespace_separator)
     if preprocessor is not None:
         result = preprocessor(key, value)
         if result is None:
-            return
+            return False
         key, value = result
     # Minimal validation to avoid breaking out of tag context
     _validate_name(key, "element")
     if not hasattr(value, '__iter__') or isinstance(value, (str, bytes, bytearray, memoryview, Mapping)):
         value = [value]
+    emitted = False
     for index, v in enumerate(value):
+        emitted = True
         if full_document and depth == 0 and index > 0:
             raise ValueError('document with multiple roots')
         if v is None:
@@ -612,6 +618,7 @@ def _emit(key, value, content_handler,
             declared_prefixes.difference_update(added_prefixes)
         if pretty and depth:
             content_handler.ignorableWhitespace(newl)
+    return emitted
 
 
 class _XMLGenerator(XMLGenerator):
@@ -671,7 +678,7 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     for key, value in input_dict.items():
         if key != comment_key and full_document and seen_root:
             raise ValueError("Document must have exactly one root.")
-        _emit(
+        emitted = _emit(
             key,
             value,
             content_handler,
@@ -682,7 +689,9 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
             declared_prefixes=declared_prefixes,
             **kwargs,
         )
-        if key != comment_key:
+        # An empty list or a preprocessor that drops the key writes nothing,
+        # so it does not count as the document root.
+        if emitted:
             seen_root = True
     if full_document and not seen_root:
         raise ValueError("Document must have exactly one root.")
