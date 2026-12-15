@@ -558,9 +558,16 @@ def _emit(key, value, content_handler,
             if ik == cdata_key:
                 if iv is None:
                     cdata = None
-                elif isinstance(iv, list) and len(iv) == 1 and isinstance(iv[0], str):
-                    # parse(..., force_list=True) also wraps the element's text.
-                    cdata = iv[0]
+                elif isinstance(iv, list):
+                    # parse(..., force_list=True) also wraps the element's
+                    # text in a list. Join the items like parse() joins
+                    # adjacent text, rather than emitting the list's repr.
+                    cdata = ''.join(
+                        '' if item is None else _convert_value_to_string(
+                            item, encoding=encoding,
+                            bytes_errors=bytes_errors)
+                        for item in iv
+                    )
                 else:
                     cdata = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
                 continue
