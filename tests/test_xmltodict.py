@@ -206,6 +206,27 @@ def test_streaming():
     assert cb.count == 3
 
 
+def test_streaming_text_does_not_build_empty_attribute_maps():
+    calls = 0
+    items = []
+
+    def constructor(*args):
+        nonlocal calls
+        calls += 1
+        return dict(*args)
+
+    def cb(path, item):
+        assert path == [('root', None), ('value', None)]
+        items.append((item, calls))
+        return True
+
+    parse('<root><value>1</value><value>2</value></root>',
+          item_depth=2, item_callback=cb, dict_constructor=constructor)
+    # Another text-only item should need no additional dictionaries.
+    assert [item for item, _ in items] == ['1', '2']
+    assert items[0][1] == items[1][1]
+
+
 def test_streaming_interrupt():
     def cb(path, item):
         return False

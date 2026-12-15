@@ -83,7 +83,8 @@ class _DictSAXHandler:
     def startElement(self, full_name, attrs):
         self._separator_pending = True
         name = self._build_name(full_name)
-        attrs = self._attrs_to_dict(attrs)
+        if attrs:
+            attrs = self._attrs_to_dict(attrs)
         if self.namespace_declarations:
             if not attrs:
                 attrs = self.dict_constructor()
@@ -92,7 +93,7 @@ class _DictSAXHandler:
         self.path.append((name, attrs or None))
         if len(self.path) >= self.item_depth:
             self.stack.append((self.item, self.data))
-            if self.xml_attribs:
+            if self.xml_attribs and attrs:
                 attr_entries = []
                 for key, value in attrs.items():
                     key = self.attr_prefix+self._build_name(key)
