@@ -244,7 +244,7 @@ Convert a Python dictionary back into XML.
 - `encoding='utf-8'`: Encoding of the output XML.
 - `bytes_errors='replace'`: Error handler used when decoding byte values during unparse (for example `'replace'`, `'strict'`, `'ignore'`).
 - `full_document=True`: Include XML declaration if True.
-- `namespaces` maps namespace URIs to output prefixes. For a full document, declare each prefix you use on the element or an ancestor, for example `'@xmlns': {'b': 'urn:books'}`. The standard `xml` prefix is predefined. A fragment (`full_document=False`) may use prefixes declared by its enclosing document.
+- `namespaces` maps namespace URIs to output prefixes. Keys that already use one of these prefixes, as `parse(..., namespaces=...)` produces, keep it. For a full document, declare each prefix you use on the element or an ancestor, for example `'@xmlns': {'b': 'urn:books'}`. The standard `xml` prefix is predefined. A fragment (`full_document=False`) may use prefixes declared by its enclosing document.
 - `namespace_separator` defaults to `:` and separates the URI from the local name in dictionary keys. XML output always uses a colon between the prefix and local name.
 - `short_empty_elements=False`: Use short tags for empty elements (`<tag/>`).
 - `attr_prefix='@'`: Prefix for dictionary keys representing attributes.

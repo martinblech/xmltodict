@@ -470,6 +470,10 @@ def _process_namespace(name, namespaces, ns_sep=':', attribute=False):
         return name
     if attribute and name.startswith(('xmlns:', 'xml:')) and ns not in namespaces:
         return name
+    if ns not in namespaces and ns and ns in namespaces.values():
+        # parse(..., namespaces=...) emits keys with the mapped prefix, so the
+        # leading part is already a prefix rather than a namespace URI.
+        return f'{ns}:{local_name}'
     prefix = namespaces.get(ns)
     return f'{prefix}:{local_name}' if prefix else local_name
 
