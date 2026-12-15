@@ -44,6 +44,13 @@ def test_force_list_text_roundtrip(cdata_key):
     assert unparse(obj, cdata_key=cdata_key, full_document=False) == xml
 
 
+def test_text_list_is_joined_not_repr():
+    assert unparse({'a': {'#text': ['x', 'y']}}, full_document=False) == '<a>xy</a>'
+    assert unparse({'a': {'#text': []}}, full_document=False) == '<a></a>'
+    assert unparse({'a': {'#text': [1, True, None, b'z']}},
+                   full_document=False) == '<a>1truez</a>'
+
+
 def test_force_list_text_is_validated():
     with pytest.raises(ValueError, match='Invalid text value'):
         unparse({'item': {'#text': ['bad\x00text']}})
