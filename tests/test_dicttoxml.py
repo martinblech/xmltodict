@@ -473,6 +473,33 @@ def test_custom_namespace_separator_emits_colon_qualified_names():
     assert parse(xml, process_namespaces=True, namespace_separator='|') == obj
 
 
+@pytest.mark.parametrize('separator', [':', '|'])
+def test_unparse_keeps_prefixes_from_parse_with_namespaces(separator):
+    # parse(..., namespaces=...) collapses mapped URIs to their prefixes, so
+    # unparse with the same map must keep those prefixes instead of dropping
+    # them and moving the names out of their namespace.
+    xml = '<p:root xmlns:p="urn:x"><p:child p:id="8">v</p:child></p:root>'
+    options = dict(namespaces={'urn:x': 'p'}, namespace_separator=separator)
+    obj = parse(xml, process_namespaces=True, **options)
+    assert obj == {'p' + separator + 'root': {
+        '@xmlns': {'p': 'urn:x'},
+        'p' + separator + 'child': {'@p' + separator + 'id': '8', '#text': 'v'},
+    }}
+    result = unparse(obj, full_document=False, **options)
+    assert result == xml.replace('/>', '></p:child>')
+    assert parse(result, process_namespaces=True, **options) == obj
+
+
+def test_unparse_mixes_prefixed_and_uri_keys():
+    obj = {'p:root': {
+        '@xmlns': {'p': 'urn:x'},
+        'urn:x:a': '1',
+        'p:b': '2',
+    }}
+    xml = unparse(obj, namespaces={'urn:x': 'p'}, full_document=False)
+    assert xml == '<p:root xmlns:p="urn:x"><p:a>1</p:a><p:b>2</p:b></p:root>'
+
+
 @pytest.mark.parametrize('obj', [
     {'urn:books_title': 'A'},
     {'root': {'child': {'@urn:books_id': '42'}}},
