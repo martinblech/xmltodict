@@ -470,6 +470,14 @@ def _process_namespace(name, namespaces, ns_sep=':', attribute=False):
         return name
     if attribute and name.startswith(('xmlns:', 'xml:')) and ns not in namespaces:
         return name
+    if ns_sep and ns_sep != ':' and ns_sep in ns and ns not in namespaces:
+        # A custom separator can also occur in the local name. Prefer the
+        # longest mapped URI, keeping the last split if none matches.
+        candidates = (uri for uri in namespaces
+                      if isinstance(uri, str) and name.startswith(uri + ns_sep))
+        uri = max(candidates, key=len, default=None)
+        if uri is not None:
+            ns, local_name = uri, name[len(uri) + len(ns_sep):]
     prefix = namespaces.get(ns)
     return f'{prefix}:{local_name}' if prefix else local_name
 

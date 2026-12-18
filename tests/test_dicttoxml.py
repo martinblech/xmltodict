@@ -473,8 +473,24 @@ def test_custom_namespace_separator_emits_colon_qualified_names():
     assert parse(xml, process_namespaces=True, namespace_separator='|') == obj
 
 
+def test_custom_namespace_separator_in_local_names():
+    xml = ('<b:book_list xmlns:b="urn:my_books">'
+           '<b:book_entry b:book_id="42">A</b:book_entry></b:book_list>')
+    obj = parse(xml, process_namespaces=True, namespace_separator='_')
+    result = unparse(obj, namespaces={'urn:my': 'm', 'urn:my_books': 'b'},
+                     namespace_separator='_')
+    assert parse(result, process_namespaces=True) == parse(xml, process_namespaces=True)
+
+
+def test_custom_namespace_separator_in_collapsed_local_name():
+    obj = {'urn:books_book_id': '42'}
+    result = unparse(obj, namespaces={'urn:books': ''}, namespace_separator='_')
+    assert parse(result) == {'book_id': '42'}
+
+
 @pytest.mark.parametrize('obj', [
     {'urn:books_title': 'A'},
+    {'urn:books_book_title': 'A'},
     {'root': {'child': {'@urn:books_id': '42'}}},
     {'root': {'item': [{'@xmlns': {'b': 'urn:books'}}, {'urn:books_title': 'A'}]}},
 ])
