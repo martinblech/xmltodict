@@ -89,6 +89,9 @@ def test_multiple_roots():
         unparse({'a': '1', 'b': '2'})
     with pytest.raises(ValueError):
         unparse({'a': ['1', '2', '3']})
+    # Two items catch an off-by-one in the root check that three items miss.
+    with pytest.raises(ValueError):
+        unparse({'a': [1, 2]})
 
 
 def test_no_root_nofulldoc():
