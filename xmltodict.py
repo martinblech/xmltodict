@@ -34,6 +34,7 @@ class _DictSAXHandler:
         namespaces=None,
         force_list=None,
         comment_key="#comment",
+        process_comments=False,
     ):
         self.path = []
         self.stack = []
@@ -55,6 +56,7 @@ class _DictSAXHandler:
         self.namespace_declarations = dict_constructor()
         self.force_list = force_list
         self.comment_key = comment_key
+        self.process_comments = process_comments
 
     def _build_name(self, full_name):
         if self.namespaces is None:
@@ -171,7 +173,11 @@ class _DictSAXHandler:
         self._separator_pending = False
 
     def comments(self, data):
+        # A comment splits the surrounding text into separate nodes, so it
+        # counts for cdata_separator even when comments are not recorded.
         self._separator_pending = True
+        if not self.process_comments:
+            return
         if self.strip_whitespace:
             data = data.strip()
         if len(self.path) < self.item_depth:
@@ -362,7 +368,7 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
         indentation or padding intact.
     """
     handler = _DictSAXHandler(namespace_separator=namespace_separator,
-                              **kwargs)
+                              process_comments=process_comments, **kwargs)
     if isinstance(xml_input, str):
         encoding = encoding or 'utf-8'
         xml_input = xml_input.encode(encoding)
@@ -377,8 +383,7 @@ def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
     parser.StartElementHandler = handler.startElement
     parser.EndElementHandler = handler.endElement
     parser.CharacterDataHandler = handler.characters
-    if process_comments:
-        parser.CommentHandler = handler.comments
+    parser.CommentHandler = handler.comments
     parser.buffer_text = True
     if disable_entities:
         def _forbid_entities(*_args, **_kwargs):
