@@ -169,6 +169,13 @@ def test_cdata_separator_ignores_input_chunks(xml, expected, input_mode, item_de
         assert result == {'a': expected}
 
 
+def test_cdata_separator_comment_without_process_comments():
+    # A comment still splits the text into separate nodes when comments
+    # themselves are not recorded (the process_comments=False default).
+    assert parse('<a>left<!--note-->right</a>', cdata_separator='|') == {'a': 'left|right'}
+    assert parse('<a>left<!--note-->right</a>') == {'a': 'leftright'}
+
+
 def test_nested_semi_structured():
     assert parse('<a>abc<b>123<c/>456</b>def</a>') == {'a': {'#text': 'abcdef', 'b': {'#text': '123456', 'c': None}}}
 
