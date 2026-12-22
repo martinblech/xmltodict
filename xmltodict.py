@@ -128,7 +128,7 @@ class _DictSAXHandler:
             else:
                 item = data
 
-            should_continue = self.item_callback(self.path, item)
+            should_continue = self.item_callback(self.path.copy(), item)
             if not should_continue:
                 raise ParsingInterrupted
             # Reset state for the parent context without keeping a reference to
