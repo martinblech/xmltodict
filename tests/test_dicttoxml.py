@@ -1090,3 +1090,33 @@ def test_carriage_returns_do_not_change_pretty_print_line_endings():
 
     assert '\r\n\t<item>before&#13;after</item>\r\n' in xml
     assert parse(xml) == obj
+
+
+@pytest.mark.parametrize('separator', [':', '|'])
+def test_unparse_keeps_xml_prefix_without_mapping_entry(separator):
+    # The xml prefix is predefined: an expanded name in the XML
+    # namespace must round-trip without a namespaces entry for it.
+    xml = ("<a xmlns:p='urn:p' xml:lang='en'>"
+           "<p:b xml:space='preserve'>t</p:b></a>")
+    obj = parse(xml, process_namespaces=True,
+                namespace_separator=separator)
+    result = unparse(obj, namespaces={'urn:p': 'p'},
+                     namespace_separator=separator)
+    assert 'xml:lang="en"' in result
+    assert 'xml:space="preserve"' in result
+    assert parse(result, process_namespaces=True,
+                 namespace_separator=separator) == obj
+
+
+def test_unparse_xml_namespace_without_namespaces_mapping():
+    obj = parse("<a xml:lang='en'>x</a>", process_namespaces=True)
+    assert unparse(obj, full_document=False) == '<a xml:lang="en">x</a>'
+    assert unparse(obj, namespaces={}, full_document=False) == \
+        '<a xml:lang="en">x</a>'
+
+
+def test_unparse_xml_namespace_explicit_none_strips():
+    xml_uri = 'http://www.w3.org/XML/1998/namespace'
+    obj = {'a': {'@' + xml_uri + ':lang': 'en'}}
+    assert unparse(obj, namespaces={xml_uri: None},
+                   full_document=False) == '<a lang="en"></a>'
