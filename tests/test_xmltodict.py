@@ -206,6 +206,21 @@ def test_streaming():
     assert cb.count == 3
 
 
+def test_streaming_retains_callback_paths():
+    items = []
+
+    def collect(path, item):
+        items.append((path, item))
+        return True
+
+    parse('<a id="1"><b>one</b><c>two</c></a>',
+          item_depth=2, item_callback=collect)
+    assert items == [
+        ([('a', {'id': '1'}), ('b', None)], 'one'),
+        ([('a', {'id': '1'}), ('c', None)], 'two'),
+    ]
+
+
 def test_streaming_interrupt():
     def cb(path, item):
         return False
