@@ -459,18 +459,30 @@ def _validate_comment(value):
     return _validate_text(value, "comment")
 
 
+_XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace'
+
+
 def _process_namespace(name, namespaces, ns_sep=':', attribute=False):
     if not isinstance(name, str):
-        return name
-    if not namespaces:
         return name
     try:
         ns, local_name = name.rsplit(ns_sep, 1)
     except ValueError:
         return name
+    if not namespaces:
+        # The xml prefix is predefined, so an expanded name in the XML
+        # namespace can always be emitted with it, mapping or not.
+        if ns == _XML_NAMESPACE:
+            return f'xml:{local_name}'
+        return name
     if attribute and name.startswith(('xmlns:', 'xml:')) and ns not in namespaces:
         return name
-    prefix = namespaces.get(ns)
+    if ns in namespaces:
+        prefix = namespaces[ns]
+    elif ns == _XML_NAMESPACE:
+        prefix = 'xml'
+    else:
+        prefix = None
     return f'{prefix}:{local_name}' if prefix else local_name
 
 
