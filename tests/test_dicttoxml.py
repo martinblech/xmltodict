@@ -1090,3 +1090,16 @@ def test_carriage_returns_do_not_change_pretty_print_line_endings():
 
     assert '\r\n\t<item>before&#13;after</item>\r\n' in xml
     assert parse(xml) == obj
+
+
+@pytest.mark.parametrize("items", [[], ()])
+def test_pretty_empty_sequence_preserves_text(items):
+    obj = {"root": {"child": items, "#text": "hello"}}
+    assert unparse(obj, pretty=True, full_document=False) == "<root>hello</root>"
+
+
+def test_pretty_nonempty_tuple_keeps_repeated_children():
+    obj = {"root": {"child": ("a", "b")}}
+    assert unparse(obj, pretty=True, full_document=False) == (
+        "<root>\n\t<child>a</child>\n\t<child>b</child>\n</root>"
+    )
