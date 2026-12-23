@@ -583,8 +583,8 @@ def _emit(key, value, content_handler,
                 _validate_name(attr_name, "attribute")
                 attrs[attr_name] = _validate_text(iv, "attribute")
                 continue
-            if isinstance(iv, list) and not iv:
-                continue # Skip empty lists to avoid creating empty child elements
+            if isinstance(iv, (list, tuple)) and not iv:
+                continue  # Empty sequences emit no children or indentation.
             children.append((ik, iv))
         if isinstance(indent, int):
             indent = ' ' * indent
