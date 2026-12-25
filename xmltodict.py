@@ -13,6 +13,10 @@ _INVALID_XML_CHARS = re.compile(
     '[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
 )
 
+# XML whitespace (production S). Other Unicode spaces, such as the
+# non-breaking space, are part of the content.
+_XML_WHITESPACE = ' \t\r\n'
+
 class ParsingInterrupted(Exception):
     pass
 
@@ -119,7 +123,7 @@ class _DictSAXHandler:
                     else ''.join(self.data))
             item = self.item
             if self.strip_whitespace and data:
-                data = data.strip() or None
+                data = data.strip(_XML_WHITESPACE) or None
             if data and self._should_force_cdata(name, data) and item is None:
                 item = self.dict_constructor()
             if item is not None:
@@ -146,7 +150,7 @@ class _DictSAXHandler:
             item = self.item
             self.item, self.data = self.stack.pop()
             if self.strip_whitespace and data:
-                data = data.strip() or None
+                data = data.strip(_XML_WHITESPACE) or None
             if data and self._should_force_cdata(name, data) and item is None:
                 item = self.dict_constructor()
             if item is not None:
@@ -173,7 +177,7 @@ class _DictSAXHandler:
     def comments(self, data):
         self._separator_pending = True
         if self.strip_whitespace:
-            data = data.strip()
+            data = data.strip(_XML_WHITESPACE)
         if len(self.path) < self.item_depth:
             if self.postprocessor is not None:
                 self.postprocessor(self.path, self.comment_key, data)

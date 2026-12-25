@@ -855,3 +855,15 @@ def test_defaultdict_constructor_with_force_list_and_postprocessor():
                    dict_constructor=partial(defaultdict, dict),
                    force_list=('b',), postprocessor=lambda p, k, v: (k, v) if k != 'c' else None)
     assert result == {'a': {'b': ['1']}}
+
+
+@pytest.mark.parametrize("space", ["\xa0", "\u2003", "\u3000"])
+def test_strip_whitespace_keeps_non_xml_whitespace(space):
+    xml = f"<a><!--{space}c{space}--><b>{space}</b><c> {space}x{space}\n</c></a>"
+    assert parse(xml, process_comments=True) == {
+        "a": {"#comment": f"{space}c{space}", "b": space, "c": f"{space}x{space}"}
+    }
+    items = []
+    parse(f"<a><b>{space}</b></a>", item_depth=2,
+          item_callback=lambda path, item: items.append(item) or True)
+    assert items == [space]
