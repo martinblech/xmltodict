@@ -169,6 +169,41 @@ def test_cdata_separator_ignores_input_chunks(xml, expected, input_mode, item_de
         assert result == {'a': expected}
 
 
+@pytest.mark.parametrize('xml, expected', [
+    ('<a>\n  <b>1</b>\n  <c>2</c>\n</a>', {'b': '1', 'c': '2'}),
+    ('<a>  <b>1</b>  </a>', {'b': '1'}),
+    ('<a>\n  <b>1</b>\n  hello\n</a>', {'b': '1', '#text': 'hello'}),
+    ('<a>\n  hello\n  <b>1</b>\n</a>', {'b': '1', '#text': 'hello'}),
+    ('<a>hello<b>1</b>   <b>2</b>world</a>', {'b': ['1', '2'], '#text': 'hello|world'}),
+    ('<a>hello <b>1</b> world</a>', {'b': '1', '#text': 'hello | world'}),
+    ('<a>\n  <!-- note -->\n  <b>1</b>\n</a>', {'#comment': 'note', 'b': '1'}),
+], ids=['indented-children', 'padded-child', 'leading-whitespace',
+        'trailing-whitespace', 'whitespace-between-children',
+        'spaces-around-child', 'indented-comment'])
+@pytest.mark.parametrize('input_mode', ['string', 'generator'])
+@pytest.mark.parametrize('item_depth', [0, 1])
+def test_cdata_separator_skips_whitespace_only_segments(xml, expected, input_mode, item_depth):
+    xml_input = (xml[i:i + 2] for i in range(0, len(xml), 2)) if input_mode == 'generator' else xml
+    items = []
+    result = parse(xml_input, cdata_separator='|', process_comments=True,
+                   item_depth=item_depth,
+                   item_callback=lambda path, item: items.append(item) or True)
+    if item_depth:
+        assert result is None
+        assert items == [expected]
+    else:
+        assert result == {'a': expected}
+
+
+def test_cdata_separator_preserves_whitespace_when_strip_disabled():
+    assert parse('<a>  <b>1</b>  </a>', cdata_separator='|', strip_whitespace=False) == {
+        'a': {'b': '1', '#text': '  |  '}
+    }
+    assert parse('<a>\n  <b>1</b>\n  <c>2</c>\n</a>', cdata_separator='|', strip_whitespace=False) == {
+        'a': {'b': '1', 'c': '2', '#text': '\n  |\n  |\n'}
+    }
+
+
 def test_nested_semi_structured():
     assert parse('<a>abc<b>123<c/>456</b>def</a>') == {'a': {'#text': 'abcdef', 'b': {'#text': '123456', 'c': None}}}
 
