@@ -108,6 +108,20 @@ class _DictSAXHandler:
             self.item = attrs or None
             self.data = []
 
+    def _build_data(self, chunks):
+        if not chunks:
+            return None
+        if not self.cdata_separator:
+            data = ''.join(chunks)
+            return (data.strip() or None) if self.strip_whitespace else data
+        segments = [''.join(segment) for segment in chunks]
+        if self.strip_whitespace:
+            segments = [segment for segment in segments if segment.strip()]
+            if not segments:
+                return None
+            return self.cdata_separator.join(segments).strip()
+        return self.cdata_separator.join(segments)
+
     def endElement(self, full_name):
         self._separator_pending = True
         name = self._build_name(full_name)
@@ -115,11 +129,8 @@ class _DictSAXHandler:
         # without attaching it back to its parent. This avoids accumulating all
         # streamed items in memory when using item_depth > 0.
         if len(self.path) == self.item_depth:
-            data = (None if not self.data
-                    else ''.join(self.data))
+            data = self._build_data(self.data)
             item = self.item
-            if self.strip_whitespace and data:
-                data = data.strip() or None
             if data and self._should_force_cdata(name, data) and item is None:
                 item = self.dict_constructor()
             if item is not None:
@@ -141,12 +152,9 @@ class _DictSAXHandler:
             self.path.pop()
             return
         if self.stack:
-            data = (None if not self.data
-                    else ''.join(self.data))
+            data = self._build_data(self.data)
             item = self.item
             self.item, self.data = self.stack.pop()
-            if self.strip_whitespace and data:
-                data = data.strip() or None
             if data and self._should_force_cdata(name, data) and item is None:
                 item = self.dict_constructor()
             if item is not None:
@@ -163,11 +171,16 @@ class _DictSAXHandler:
     def characters(self, data):
         if len(self.path) < self.item_depth:
             return
-        # Expat can split one text node across input chunks or buffer flushes.
-        # Separate only text interrupted by an element or a processed comment.
-        if self.data and self._separator_pending and self.cdata_separator:
-            self.data.append(self.cdata_separator)
-        self.data.append(data)
+        if self.cdata_separator:
+            # Expat can split one text node across input chunks or buffer flushes.
+            # Group chunks per contiguous text node so separators are inserted
+            # only between text nodes interrupted by an element or comment.
+            if self.data and not self._separator_pending:
+                self.data[-1].append(data)
+            else:
+                self.data.append([data])
+        else:
+            self.data.append(data)
         self._separator_pending = False
 
     def comments(self, data):
