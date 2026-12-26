@@ -124,7 +124,7 @@ class _DictSAXHandler:
                 item = self.dict_constructor()
             if item is not None:
                 if data:
-                    self.push_data(item, self.cdata_key, data)
+                    self.push_data(item, self.cdata_key, data, in_element=True)
             else:
                 item = data
 
@@ -151,7 +151,7 @@ class _DictSAXHandler:
                 item = self.dict_constructor()
             if item is not None:
                 if data:
-                    self.push_data(item, self.cdata_key, data)
+                    self.push_data(item, self.cdata_key, data, in_element=True)
                 self.item = self.push_data(self.item, name, item)
             else:
                 self.item = self.push_data(self.item, name, data)
@@ -178,9 +178,9 @@ class _DictSAXHandler:
             if self.postprocessor is not None:
                 self.postprocessor(self.path, self.comment_key, data)
             return
-        self.item = self.push_data(self.item, self.comment_key, data)
+        self.item = self.push_data(self.item, self.comment_key, data, in_element=True)
 
-    def push_data(self, item, key, data):
+    def push_data(self, item, key, data, *, in_element=False):
         if self.postprocessor is not None:
             result = self.postprocessor(self.path, key, data)
             if result is None:
@@ -195,13 +195,13 @@ class _DictSAXHandler:
             else:
                 item[key] = [value, data]
         else:
-            if self._should_force_list(key, data):
+            if self._should_force_list(key, data, in_element):
                 item[key] = [data]
             else:
                 item[key] = data
         return item
 
-    def _should_force_list(self, key, value):
+    def _should_force_list(self, key, value, in_element=False):
         if not self.force_list:
             return False
         if isinstance(self.force_list, bool):
@@ -209,7 +209,9 @@ class _DictSAXHandler:
         try:
             return key in self.force_list
         except TypeError:
-            return self.force_list(self.path[:-1], key, value)
+            # Text and comments have no path entry of their own.
+            path = self.path[:] if in_element else self.path[:-1]
+            return self.force_list(path, key, value)
 
     def _should_force_cdata(self, key, value):
         if not self.force_cdata:
