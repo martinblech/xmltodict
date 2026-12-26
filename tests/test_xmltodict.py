@@ -504,6 +504,19 @@ def test_force_list_basic():
     assert parse(xml, force_list=('server',)) == expectedResult
 
 
+def test_force_list_uses_containing_element_for_text_and_comments():
+    def force_list(path, key, value):
+        return path and path[-1][0] == 'entry'
+
+    xml = '<root><entry id="1">text<!--note--></entry><other>value</other></root>'
+    assert parse(xml, process_comments=True, force_list=force_list) == {
+        'root': {
+            'entry': {'@id': '1', '#text': ['text'], '#comment': ['note']},
+            'other': 'value',
+        }
+    }
+
+
 def test_force_list_callable():
     xml = """
     <config>
