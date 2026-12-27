@@ -593,19 +593,21 @@ def _emit(key, value, content_handler,
         if declared_prefixes is not None:
             added_prefixes = _enter_namespace_scope(key, attrs, declared_prefixes)
         content_handler.startElement(key, AttributesImpl(attrs))
-        if pretty and children:
+        # Indenting children would add whitespace to the element's text.
+        pretty_children = pretty and cdata is None
+        if pretty_children and children:
             content_handler.ignorableWhitespace(newl)
         for child_key, child_value in children:
             _emit(child_key, child_value, content_handler,
                   attr_prefix, cdata_key, depth+1, preprocessor,
-                  pretty, newl, indent, namespaces=namespaces,
+                  pretty_children, newl, indent, namespaces=namespaces,
                   namespace_separator=namespace_separator,
                   expand_iter=expand_iter, encoding=encoding,
                   bytes_errors=bytes_errors, comment_key=comment_key,
                   declared_prefixes=declared_prefixes)
         if cdata is not None:
             content_handler.characters(_validate_text(cdata, "text"))
-        if pretty and children:
+        if pretty_children and children:
             content_handler.ignorableWhitespace(depth * indent)
         content_handler.endElement(key)
         if declared_prefixes is not None:
