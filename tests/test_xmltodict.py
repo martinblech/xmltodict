@@ -855,3 +855,13 @@ def test_defaultdict_constructor_with_force_list_and_postprocessor():
                    dict_constructor=partial(defaultdict, dict),
                    force_list=('b',), postprocessor=lambda p, k, v: (k, v) if k != 'c' else None)
     assert result == {'a': {'b': ['1']}}
+
+
+def test_streaming_text_item_postprocessor():
+    def postprocessor(path, key, value):
+        if key == 'skip':
+            return None
+        return key, int(value) if key == 'n' else value
+
+    xml = '<r><n>1</n><skip>x</skip><n>2</n></r>'
+    assert _stream(xml, 2, postprocessor=postprocessor) == [1, 2]

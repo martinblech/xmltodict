@@ -125,11 +125,13 @@ class _DictSAXHandler:
             if item is not None:
                 if data:
                     self.push_data(item, self.cdata_key, data)
+                result = (name, item)
             else:
-                item = data
+                result = (name, data)
+                if self.postprocessor is not None:
+                    result = self.postprocessor(self.path, name, data)
 
-            should_continue = self.item_callback(self.path, item)
-            if not should_continue:
+            if result is not None and not self.item_callback(self.path, result[1]):
                 raise ParsingInterrupted
             # Reset state for the parent context without keeping a reference to
             # the emitted item.
