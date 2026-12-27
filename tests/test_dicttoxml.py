@@ -222,6 +222,24 @@ def test_pretty_print():
     assert xml == unparse(obj, pretty=True, newl=newl, indent=indent)
 
 
+def test_pretty_print_preserves_mixed_content():
+    obj = {"p": {"b": "Python", "#text": " is great"}}
+    xml = unparse(obj, pretty=True)
+    assert parse(xml, strip_whitespace=False) == obj
+
+
+def test_pretty_print_resumes_after_mixed_content():
+    obj = {"root": {"p": {"b": "one", "#text": " two"}, "next": {"n": 3}}}
+    xml = _strip(unparse(obj, pretty=True, indent=2))
+    assert xml == dedent("""\
+        <root>
+          <p><b>one</b> two</p>
+          <next>
+            <n>3</n>
+          </next>
+        </root>""")
+
+
 def test_unparse_with_element_comment():
     obj = {"a": {"#comment": "note", "b": "1"}}
     xml = _strip(unparse(obj, full_document=True))
