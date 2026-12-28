@@ -1090,3 +1090,34 @@ def test_carriage_returns_do_not_change_pretty_print_line_endings():
 
     assert '\r\n\t<item>before&#13;after</item>\r\n' in xml
     assert parse(xml) == obj
+
+
+def test_pretty_newl_applied_after_xml_declaration():
+    obj = {'root': {'item': 'value'}}
+    xml = unparse(obj, pretty=True, newl='\r\n')
+
+    assert xml.startswith('<?xml version="1.0" encoding="utf-8"?>\r\n<root>\r\n')
+    assert '\n' not in xml.replace('\r\n', '')
+
+def test_declaration_newl_preserves_other_output_modes():
+    from io import BytesIO, StringIO
+
+    obj = {'root': {'item': 'value'}}
+    declaration = '<?xml version="1.0" encoding="utf-8"?>'
+    assert unparse(obj, pretty=False, newl='\r\n').startswith(
+        declaration + '\n<root>'
+    )
+    assert unparse(obj, pretty=True).startswith(declaration + '\n<root>\n')
+    assert unparse(obj, pretty=True, newl='\r\n', full_document=False).startswith(
+        '<root>\r\n'
+    )
+    output = StringIO()
+    assert unparse(obj, output=output, pretty=True, newl='\r\n') is None
+    assert output.getvalue() == unparse(obj, pretty=True, newl='\r\n')
+    output_bytes = BytesIO()
+    assert unparse(obj, output=output_bytes, encoding='utf-16', pretty=True,
+                   newl='\r\n') is None
+    assert output_bytes.getvalue().decode('utf-16').startswith(
+        '<?xml version="1.0" encoding="utf-16"?>\r\n<root>\r\n'
+    )
+    assert parse(output_bytes.getvalue()) == obj
