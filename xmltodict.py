@@ -615,6 +615,13 @@ def _emit(key, value, content_handler,
 
 
 class _XMLGenerator(XMLGenerator):
+    def __init__(self, out=None, encoding="iso-8859-1", short_empty_elements=False, newl="\n"):
+        super().__init__(out, encoding, short_empty_elements=short_empty_elements)
+        self._newl = newl
+
+    def startDocument(self):
+        self._write(f'<?xml version="1.0" encoding="{self._encoding}"?>{self._newl}')
+
     def characters(self, content):
         if content:
             self._finish_pending_start_element()
@@ -661,8 +668,9 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     if output is None:
         output = StringIO()
         must_return = True
+    decl_newl = kwargs.get('newl', '\n') if kwargs.get('pretty') else '\n'
     content_handler = _XMLGenerator(
-        output, encoding, short_empty_elements=bool(short_empty_elements)
+        output, encoding, short_empty_elements=bool(short_empty_elements), newl=decl_newl
     )
     if full_document:
         content_handler.startDocument()
