@@ -4,10 +4,12 @@
 from xml.parsers import expat
 from xml.sax.saxutils import XMLGenerator, escape
 from xml.sax.xmlreader import AttributesImpl
-from io import StringIO
+from io import StringIO, TextIOBase
 from collections.abc import Iterator, Mapping
 import codecs
+import locale
 import re
+import sys
 
 _INVALID_XML_CHARS = re.compile(
     '[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
@@ -615,6 +617,23 @@ def _emit(key, value, content_handler,
 
 
 class _XMLGenerator(XMLGenerator):
+    def __init__(self, out=None, encoding="iso-8859-1", short_empty_elements=False):
+        super().__init__(out, encoding, short_empty_elements)
+        # SAX wraps binary output in a text writer using xmlcharrefreplace.
+        # Caller-provided text writers, including StringIO, encode themselves.
+        if out is None or isinstance(
+            out, (TextIOBase, codecs.StreamWriter, codecs.StreamReaderWriter)
+        ):
+            self._comment_encoding = None
+        # TextIOWrapper defaults to UTF-8 in UTF-8 mode; explicit "locale"
+        # always selects the current locale's encoding.
+        elif encoding is None and sys.flags.utf8_mode:
+            self._comment_encoding = "utf-8"
+        elif encoding is None or encoding == "locale":
+            self._comment_encoding = locale.getencoding()
+        else:
+            self._comment_encoding = encoding
+
     def characters(self, content):
         if content:
             self._finish_pending_start_element()
@@ -624,6 +643,10 @@ class _XMLGenerator(XMLGenerator):
 
     def comment(self, text):
         text = _validate_comment(text)
+        # Character references are literal in comments, so reject a character
+        # the binary output encoding cannot represent instead of replacing it.
+        if self._comment_encoding is not None:
+            text.encode(self._comment_encoding)
         self._finish_pending_start_element()
         self._write(f"<!--{text}-->")
 
@@ -648,7 +671,9 @@ def unparse(input_dict, output=None, encoding='utf-8', full_document=True,
     mode, lines are terminated with `'\n'` and indented with `'\t'`, but this
     can be customized with the `newl` and `indent` parameters.
     The `bytes_errors` parameter controls decoding errors for byte values and
-    defaults to `'replace'`.
+    defaults to `'replace'`. When writing to binary output, comments must be
+    representable in the output encoding because character references are
+    literal inside comments.
 
     """
     bytes_errors = kwargs.pop('bytes_errors', 'replace')
