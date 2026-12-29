@@ -252,6 +252,59 @@ def test_unparse_with_bytes_comment_uses_output_encoding():
     assert xml == "<!--caf\xe9--><a>1</a>"
 
 
+@pytest.mark.parametrize("full_document", [True, False])
+def test_unparse_rejects_comment_unencodable_in_binary_output(full_document):
+    from io import BytesIO
+
+    obj = {"a": {"#comment": "café", "b": "café"}}
+    with pytest.raises(UnicodeEncodeError):
+        unparse(obj, output=BytesIO(), encoding="ascii",
+                full_document=full_document)
+
+
+@pytest.mark.parametrize("output", [None, "text"])
+@pytest.mark.parametrize("full_document", [True, False])
+def test_unparse_preserves_unicode_comment_in_text_output(output, full_document):
+    from io import StringIO
+
+    obj = {"a": {"#comment": "café", "b": "café"}}
+    target = StringIO() if output == "text" else None
+    result = unparse(obj, output=target, encoding="ascii",
+                     full_document=full_document)
+    if target is not None:
+        result = target.getvalue()
+    assert parse(result, process_comments=True) == obj
+
+
+def test_unparse_respects_caller_text_writer_encoding():
+    from io import BytesIO, TextIOWrapper
+
+    obj = {"a": {"#comment": "café", "b": "café"}}
+    target = BytesIO()
+    writer = TextIOWrapper(target, encoding="utf-8", write_through=True)
+    unparse(obj, output=writer, encoding="ascii", full_document=False)
+    assert parse(target.getvalue(), process_comments=True) == obj
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "iso-8859-1", "utf-16"])
+def test_unparse_preserves_encodable_comment_in_binary_output(encoding):
+    from io import BytesIO
+
+    obj = {"a": {"#comment": "café", "b": "café"}}
+    target = BytesIO()
+    unparse(obj, output=target, encoding=encoding)
+    assert parse(target.getvalue(), process_comments=True) == obj
+
+
+def test_unparse_can_escape_unencodable_regular_text():
+    from io import BytesIO
+
+    obj = {"a": {"#comment": "note", "b": "café"}}
+    target = BytesIO()
+    unparse(obj, output=target, encoding="ascii")
+    assert parse(target.getvalue(), process_comments=True) == obj
+
+
 def test_unparse_invalid_bytes_comment_replaced_by_default():
     obj = {"#comment": b"\xff", "a": "1"}
     xml = _strip(unparse(obj, full_document=True, encoding="utf-8"))
