@@ -296,6 +296,27 @@ def test_unparse_preserves_encodable_comment_in_binary_output(encoding):
     assert parse(target.getvalue(), process_comments=True) == obj
 
 
+@pytest.mark.parametrize("encoding", [None, "locale"])
+@pytest.mark.parametrize("comment", ["note", "café", "日本語", "😀"])
+def test_unparse_uses_resolved_binary_output_encoding(encoding, comment):
+    from io import BytesIO, TextIOWrapper
+
+    with TextIOWrapper(BytesIO(), encoding=encoding) as writer:
+        resolved_encoding = writer.encoding
+
+    obj = {"a": {"#comment": comment}}
+    target = BytesIO()
+    try:
+        comment.encode(resolved_encoding)
+    except UnicodeEncodeError:
+        with pytest.raises(UnicodeEncodeError):
+            unparse(obj, output=target, encoding=encoding, full_document=False)
+    else:
+        unparse(obj, output=target, encoding=encoding, full_document=False)
+        assert parse(target.getvalue().decode(resolved_encoding),
+                     process_comments=True) == obj
+
+
 def test_unparse_can_escape_unencodable_regular_text():
     from io import BytesIO
 

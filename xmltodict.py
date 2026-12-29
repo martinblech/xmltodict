@@ -7,7 +7,9 @@ from xml.sax.xmlreader import AttributesImpl
 from io import StringIO, TextIOBase
 from collections.abc import Iterator, Mapping
 import codecs
+import locale
 import re
+import sys
 
 _INVALID_XML_CHARS = re.compile(
     '[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
@@ -619,13 +621,18 @@ class _XMLGenerator(XMLGenerator):
         super().__init__(out, encoding, short_empty_elements)
         # SAX wraps binary output in a text writer using xmlcharrefreplace.
         # Caller-provided text writers, including StringIO, encode themselves.
-        self._comment_encoding = (
-            None
-            if out is None or isinstance(
-                out, (TextIOBase, codecs.StreamWriter, codecs.StreamReaderWriter)
-            )
-            else encoding
-        )
+        if out is None or isinstance(
+            out, (TextIOBase, codecs.StreamWriter, codecs.StreamReaderWriter)
+        ):
+            self._comment_encoding = None
+        # TextIOWrapper defaults to UTF-8 in UTF-8 mode; explicit "locale"
+        # always selects the current locale's encoding.
+        elif encoding is None and sys.flags.utf8_mode:
+            self._comment_encoding = "utf-8"
+        elif encoding is None or encoding == "locale":
+            self._comment_encoding = locale.getencoding()
+        else:
+            self._comment_encoding = encoding
 
     def characters(self, content):
         if content:
