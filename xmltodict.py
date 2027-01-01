@@ -511,10 +511,12 @@ def _emit(key, value, content_handler,
           comment_key='#comment',
           declared_prefixes=None):
     if isinstance(key, str) and key == comment_key:
-        comments_list = value if isinstance(value, list) else [value]
+        if not hasattr(value, '__iter__') or isinstance(
+                value, (str, bytes, bytearray, memoryview, Mapping)):
+            value = [value]
         if isinstance(indent, int):
             indent = " " * indent
-        for comment_text in comments_list:
+        for comment_text in value:
             if comment_text is None:
                 continue
             comment_text = _convert_value_to_string(
