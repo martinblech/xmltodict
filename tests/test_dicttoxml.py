@@ -234,6 +234,19 @@ def test_unparse_with_multiple_element_comments():
     assert xml == "<a><!--n1--><!--n2--><b>1</b></a>"
 
 
+@pytest.mark.parametrize("make", [tuple, iter, lambda items: (i for i in items)])
+def test_unparse_with_iterable_element_comments(make):
+    obj = {"a": {"#comment": make(["n1", None, "n2"]), "b": "1"}}
+    xml = _strip(unparse(obj, full_document=True))
+    assert xml == "<a><!--n1--><!--n2--><b>1</b></a>"
+
+
+def test_unparse_with_tuple_top_level_comments():
+    obj = {"#comment": ("t1", "t2"), "a": "1"}
+    xml = _strip(unparse(obj, full_document=True))
+    assert xml == "<!--t1--><!--t2--><a>1</a>"
+
+
 def test_unparse_with_top_level_comment():
     obj = {"#comment": "top", "a": "1"}
     xml = _strip(unparse(obj, full_document=True))
