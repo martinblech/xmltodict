@@ -228,6 +228,19 @@ def test_unparse_with_element_comment():
     assert xml == "<a><!--note--><b>1</b></a>"
 
 
+@pytest.mark.parametrize('attr_prefix, comment_key', [('#', '#comment'), ('@', '@note')])
+def test_comment_key_takes_precedence_over_attr_prefix(attr_prefix, comment_key):
+    xml = '<a id="1"><!--note--><b>2</b></a>'
+    options = dict(attr_prefix=attr_prefix, comment_key=comment_key)
+    obj = parse(xml, process_comments=True, **options)
+    assert unparse(obj, full_document=False, **options) == xml
+
+
+def test_comment_key_with_attr_prefix_still_validates_comments():
+    with pytest.raises(ValueError, match="Comment text cannot contain"):
+        unparse({'a': {'#comment': 'bad--comment'}}, attr_prefix='#')
+
+
 def test_unparse_with_multiple_element_comments():
     obj = {"a": {"#comment": ["n1", "n2"], "b": "1"}}
     xml = _strip(unparse(obj, full_document=True))
