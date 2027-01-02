@@ -564,7 +564,7 @@ def _emit(key, value, content_handler,
                 else:
                     cdata = _convert_value_to_string(iv, encoding=encoding, bytes_errors=bytes_errors)
                 continue
-            if isinstance(ik, str) and ik.startswith(attr_prefix):
+            if isinstance(ik, str) and ik != comment_key and ik.startswith(attr_prefix):
                 if ik == attr_prefix + 'xmlns' and isinstance(iv, Mapping):
                     for k, v in iv.items():
                         _validate_name(k, "attribute")
